@@ -17,8 +17,13 @@
     (`activity_assignments.person_id`) — origine `affectation` ;
   - les parties prenantes liées à une personne interne (`stakeholders.person_id`, personne sans organisation cliente) — origine
     `partie_prenante`. Un contact client n'est jamais de l'équipe.
-- **Visibilité** (`canSeeProject`) : un projet confidentiel n'est vu que par son équipe ; le directeur n'est pas une exception
-  (choix par défaut CF-1, `DIRECTOR_SEES_CONFIDENTIAL = false`).
+- **Visibilité** (`canSeeProject`) : un projet confidentiel n'est vu que par son équipe, et par le directeur de portefeuille
+  (rôle `director`), qu'il soit de l'équipe ou non (CF-1, réponse du propriétaire du 30 nov. 2026 : « Oui, le directeur (de
+  portefeuille) voit tous les projets confidentiels » ; `DIRECTOR_SEES_CONFIDENTIAL = true`). Aucun autre rôle n'est une
+  exception (chef de département, responsable ingénierie, qualité, achats, finance, logistique, membre : équipe seulement).
+- Voir le projet ne fait pas entrer le directeur dans l'équipe : `pub_equipes_projets` ne change pas. Les autres outils
+  (Ingenium, Codex…) appliquent la confidentialité d'après l'équipe publiée seulement : un directeur de Keystone hors de
+  l'équipe ne voit pas le projet chez eux tant qu'il n'y est pas ajouté (ou que l'outil n'adopte pas la même règle).
 
 ## 2. Dans la couche d'accès aux données
 
@@ -71,7 +76,8 @@ Lecteurs proposés : `ingenium_app`, `codex_app`, `crucible_app`, `vigie_app`, `
 
 FTU-052 « Fleet Telematics Upgrade » devient un projet R&D confidentiel (`src/server/db/seed/confidential.ts`, rattrapé une fois
 sur une base de démonstration existante) : chef de projet A. Naveau, Antoine Girard (référent ingénierie) et Marie Lefebvre
-(directrice, ajoutée à l'équipe). Les autres profils ne le voient pas.
+(directrice, ajoutée à l'équipe, ce qui la fait voir le projet aussi dans Ingenium et Codex ; dans Keystone elle le verrait
+de toute façon, CF-1). Les autres profils ne le voient pas.
 
 ## 5. Suite pour Codex (note)
 

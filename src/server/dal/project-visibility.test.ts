@@ -31,6 +31,7 @@ const { resolveCurrentProject } = await import('./current-project');
 type DB = Awaited<ReturnType<typeof openDatabase>>;
 let db: DB;
 const as = (role: string) => jar.set('ks-role', role);
+// Personas who see FTU-052: its team (Antoine Girard, Marie Lefebvre) — and the director in any case (CF-1).
 const TEAM_ROLES = new Set(['director', 'englead']);
 
 beforeAll(async () => {
@@ -51,6 +52,11 @@ describe('confidential project FTU-052 (demo)', () => {
       expect(hidden.codes.has('FTU-052'), p.role).toBe(!TEAM_ROLES.has(p.role));
       expect([...hidden.codes].filter((c) => c !== 'FTU-052'), p.role).toEqual([]);
     }
+  });
+
+  it('CF-1 (owner, 30 Nov 2026): the portfolio director sees it even when not on its team; another role off the team does not', async () => {
+    expect((await hiddenProjectsFor({ role: 'director', personId: 'no-such-person', short: 'Z. Nobody' })).codes.has('FTU-052')).toBe(false);
+    expect((await hiddenProjectsFor({ role: 'depthead', personId: 'no-such-person', short: 'Z. Nobody' })).codes.has('FTU-052')).toBe(true);
   });
 
   it('a non-member: absent from listProjects, getProject null, 404 on its pages, not found by the search, never the current project', async () => {

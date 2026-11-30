@@ -1,7 +1,8 @@
 // Owner's decisions of 27 Nov 2026 (ING-29): the demo's confidential R&D project — Fleet Telematics Upgrade (FTU-052, a proposed
 // project without planning data) becomes an R&D project marked confidential, with a small team: its PM of record (A. Naveau),
 // the engineering lead (Antoine Girard, referent — the engineering person who makes the project appear in Ingenium) and the
-// portfolio director (Marie Lefebvre, added by the PM: a director sees a confidential project only once on its team). The other
+// portfolio director (Marie Lefebvre, added by the PM; since CF-1 of 30 Nov 2026 the director sees every confidential project anyway, but
+// stays on this team: the team is what Ingenium and Codex read). The other
 // personas never see it. A demo database seeded before it gets it once (app_settings key below), while FTU-052 is still normal.
 import { and, eq, sql } from 'drizzle-orm';
 import { appSettings, persons, projectMembers, projects } from '../schema';
