@@ -6,7 +6,11 @@ import 'server-only';
 // Machine types screen and creation instantiates the template — WBS phases as work packages with their activities and
 // finish-to-start links, the cost categories, the ITP plan — with the chosen PM, planned window, calendar and currency.
 // Permission checks, input validation and revalidation belong to src/features/projects/actions.ts.
-import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { clientChoiceRefusal } from '@/domain/modulus-clients';
+import { clientsFromModulus, modulusUrl } from '@/server/integrations/modulus/clients';
+import { modulusCustomersHref } from '@/server/integrations/modulus/links';
+import { takenProjectIdentities } from './project-numbers';
 import type { ProjectCategory } from '@/domain/project-category';
 import { BL1_DELIVERABLE_MESSAGE, bl1TickRefused, hasBl1 } from '@/domain/baseline-policy';
 import { packingDeliverableRefusal } from './shipments';
@@ -233,6 +237,11 @@ export interface NewProjectSetup {
   /** L-3b site: the countries of the countries table (EN names, in order) and the known cities with their country. */
   countries: string[];
   cities: { name: string; country: string }[];
+  /**
+   * K-4: with the Modulus mirror on, the clients a project may take (published by Modulus, not archived) and Modulus's customer
+   * register (a new client is created there); null = Keystone is the source of its clients (free typing, as before).
+   */
+  clientsFromModulus?: { clients: string[]; registerHref: string } | null;
   /** R-186: the published catalogue versions an equipment line may reference ("EMP-40T@1"), with the type label they belong to. */
   catalogue: { value: string; label: string; mt: string }[];
 }
@@ -260,7 +269,7 @@ export async function getNewProjectSetup(viewer?: { name: string; role: string }
     db.select().from(machineTypePhases).orderBy(asc(machineTypePhases.position)),
     db.select().from(machineTypeCostCategories).orderBy(asc(machineTypeCostCategories.position)),
     db.select().from(machineTypeItpSystems).orderBy(asc(machineTypeItpSystems.position)),
-    db.select({ code: projects.code, number: projects.number, analytic: projects.analyticCode }).from(projects),
+    takenProjectIdentities(db),
     getClientCodes(),
     managerOptions(db),
     costCategoryOptions(db),
@@ -268,6 +277,12 @@ export async function getNewProjectSetup(viewer?: { name: string; role: string }
     db.select({ name: cities.name, country: cities.countryName }).from(cities).orderBy(asc(cities.name)),
     listCatalogueChoices(db),
   ]);
+  const modulusChoice = clientsFromModulus()
+    ? {
+      clients: (await db.select({ name: clients.name }).from(clients).where(and(isNotNull(clients.modulusId), isNull(clients.modulusArchivedAt))).orderBy(asc(clients.name))).map((c) => c.name),
+      registerHref: modulusCustomersHref(modulusUrl()),
+    }
+    : null;
   const blank = blankTpl[0];
   const templates: WizardTemplate[] = [
     {
@@ -295,11 +310,13 @@ export async function getNewProjectSetup(viewer?: { name: string; role: string }
   return {
     templates,
     machineTypes: mts.map((m) => m.label),
-    nextId: nextProjectId(numbers.map((n) => n.number)),
+    nextId: nextProjectId(numbers.numbers),
     clientCodes,
-    numbers: numbers.map((n) => n.number).filter((n): n is string => !!n),
-    codes: numbers.map((n) => n.code),
-    analytics: numbers.map((n) => n.analytic).filter((a): a is string => !!a),
+    // DK-3: numbers and codes of the projects and of the numbers reserved without a project.
+    numbers: numbers.numbers,
+    codes: numbers.codes,
+    analytics: numbers.analytics,
+    clientsFromModulus: modulusChoice,
     managers,
     defaultManagerId: me?.id ?? fallback?.id ?? managers[0]?.id ?? null,
     settingsCategories: settingsCats.filter((c) => c.type !== 'reserve').map((c) => ({ name: c.label, type: costType.label(c.type) })),
@@ -402,8 +419,8 @@ export async function createWizardProject(input: WizardCreateInput): Promise<Cre
     // Without a chosen PM, the prototype's default (S. Perrin) on a demo database only (R-011); none on a production one.
     const demo = (await databaseSeedMode(tx)) === 'demo';
     const [existing, [registered], [defaultPm], [{ min }], tplRows, phaseRows, itpRows, calendars] = await Promise.all([
-      tx.select({ code: projects.code, number: projects.number, analytic: projects.analyticCode }).from(projects),
-      client ? tx.select({ id: clients.id, code3: clients.code3 }).from(clients).where(eq(clients.name, client)) : Promise.resolve([]),
+      takenProjectIdentities(tx),
+      client ? tx.select({ id: clients.id, code3: clients.code3, modulusId: clients.modulusId, modulusArchivedAt: clients.modulusArchivedAt }).from(clients).where(eq(clients.name, client)) : Promise.resolve([]),
       demo ? tx.select({ id: persons.id }).from(persons).where(eq(persons.shortName, NEW_PROJECT_DEFAULTS.pm)) : Promise.resolve([]),
       tx.select({ min: sql<number>`coalesce(min(${projects.sortOrder}), 1)::int` }).from(projects),
       tx.select({ code: projectTemplates.code }).from(projectTemplates).where(eq(projectTemplates.code, input.templateCode)),
@@ -450,14 +467,13 @@ export async function createWizardProject(input: WizardCreateInput): Promise<Cre
       if (!p) throw new Error('Unknown project manager');
       pmId = p.id;
     }
+    // K-4: with the Modulus mirror on, a project takes a client Modulus publishes (a new client is created in Modulus).
+    const refusal = clientChoiceRefusal(clientsFromModulus(), registered ?? null);
+    if (client && refusal) throw new Error(refusal);
     // Matrix D21: a code proposed from the client's name may not be the code of a group subsidiary the client is not.
     if (!registered?.code3) await assertClientCodeFree(tx, clientCode3(client, null), client);
-    const id = allocateProjectIdentity({
-      code3: clientCode3(client, registered?.code3),
-      numbers: existing.map((p) => p.number),
-      codes: existing.map((p) => p.code),
-      analytics: existing.map((p) => p.analytic),
-    });
+    // DK-3: the numbers reserved without a project are taken too (`existing` holds them).
+    const id = allocateProjectIdentity({ code3: clientCode3(client, registered?.code3), ...existing });
     let clientId = registered?.id ?? null;
     if (client && !clientId) {
       const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${clients.sortOrder}), 0)::int` }).from(clients);

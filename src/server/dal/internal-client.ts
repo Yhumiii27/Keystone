@@ -15,6 +15,8 @@ import { findPerson, nameOf, recordActivity, writeAudit } from '@/server/db/help
 import { capexMirror, clients, projects } from '@/server/db/schema';
 import type { DB, Tx } from '@/server/db/types';
 import { mirroredSubsidiaries } from '@/server/integrations/matrix/subsidiaries-mirror';
+import { clientsFromModulus } from '@/server/integrations/modulus/clients';
+import { CLIENT_MANAGED_IN_MODULUS } from '@/domain/modulus-clients';
 import type { Actor } from './ops-common';
 
 type Q = DB | Tx;
@@ -22,17 +24,26 @@ type Q = DB | Tx;
 export interface ProjectClient extends InternalClient {
   id: string;
   name: string;
+  /** K-4: the customer's code in Modulus (null: not published by Modulus), archived there, absent from its last read. */
+  modulusCode?: string | null;
+  modulusArchived?: boolean;
+  modulusMissing?: boolean;
 }
 
 /** The project's registered client (null: unknown project or no client). */
 export async function getProjectClient(projectCode: string, q?: Q): Promise<ProjectClient | null> {
   const db = q ?? (await getDb());
   const [r] = await db
-    .select({ id: clients.id, name: clients.name, isInternal: clients.isInternal, subsidiaryCode: clients.subsidiaryCode })
+    .select({
+      id: clients.id, name: clients.name, isInternal: clients.isInternal, subsidiaryCode: clients.subsidiaryCode, modulusCode: clients.modulusCode,
+      modulusArchivedAt: clients.modulusArchivedAt, modulusMissingSince: clients.modulusMissingSince,
+    })
     .from(projects)
     .innerJoin(clients, eq(clients.id, projects.clientId))
     .where(eq(projects.code, projectCode));
-  return r ?? null;
+  if (!r) return null;
+  const { modulusArchivedAt, modulusMissingSince, ...rest } = r;
+  return { ...rest, modulusArchived: !!modulusArchivedAt, modulusMissing: !!modulusMissingSince };
 }
 
 /**
@@ -116,6 +127,8 @@ const flagClientColumns = { id: clients.id, name: clients.name, isInternal: clie
  * input is parsed again here. One client per subsidiary code. Returns the stored state.
  */
 export async function setProjectClientInternal(projectCode: string, input: { isInternal?: unknown; subsidiaryCode?: unknown }, actor: Actor): Promise<InternalClient> {
+  // K-4: with the Modulus mirror on, the client (and whether it is a subsidiary) is Modulus's.
+  if (clientsFromModulus()) throw new Error(CLIENT_MANAGED_IN_MODULUS);
   const parsed = parseInternalClient(input);
   if (!parsed.ok) throw new Error(parsed.error);
   const next = parsed.value;
@@ -144,6 +157,8 @@ export async function setProjectClientInternal(projectCode: string, input: { isI
  * is one of them (D21). Anything else is left as it is. Returns whether the client changed.
  */
 export async function markNeedSubsidiaryClient(tx: Tx, projectId: string, capexCode: string, who: { actorName: string; actorPersonId: string | null }): Promise<boolean> {
+  // K-4: with the Modulus mirror on, whether the client is a subsidiary comes from Modulus (pub_clients.type, filiale_code).
+  if (clientsFromModulus()) return false;
   const [cpx] = await tx.select({ code: capexMirror.subsidiaryCode, name: capexMirror.subsidiaryName }).from(capexMirror).where(eq(capexMirror.code, capexCode));
   if (!cpx) return false;
   const [client] = await tx.select(flagClientColumns).from(projects).innerJoin(clients, eq(clients.id, projects.clientId)).where(eq(projects.id, projectId));

@@ -27,6 +27,8 @@ import { INCOTERM_CODE_RE, INCOTERM_PLACE_MAX, normaliseIncotermCode } from '@/d
 import { setContractIncoterm } from '@/server/dal/incoterms';
 import { setProjectClientInternal } from '@/server/dal/internal-client';
 import { refreshSubsidiaryMirror, subsidiaryRefreshSummary } from '@/server/integrations/matrix/subsidiaries';
+import { clientsFromModulus, refreshModulusClients } from '@/server/integrations/modulus/clients';
+import { CLIENT_MANAGED_IN_MODULUS } from '@/domain/modulus-clients';
 import { addProjectEquipment, removeProjectEquipment, updateProjectEquipment } from '@/server/dal/project-equipment';
 import { setProjectBudgetRate } from '@/server/dal/currency';
 import { getProject } from '@/server/dal/projects';
@@ -382,6 +384,8 @@ export async function setInternalClientAction(code: string, isInternal: boolean,
   if (!canSetInternalClient(ctx.viewer.role) || !ctx.canEdit('contract')) return { error: await tr('Only the director sets whether the client is a group subsidiary') };
   const parsed = parseInternalClient({ isInternal, subsidiaryCode });
   if (!parsed.ok) return { error: await tr(parsed.error) };
+  // K-4: with the Modulus mirror on, the client is changed in Modulus.
+  if (clientsFromModulus()) return { error: await tr(CLIENT_MANAGED_IN_MODULUS) };
   try {
     await setProjectClientInternal(project.code, parsed.value, { name: ctx.viewer.name, role: ctx.viewer.role });
   } catch (e) {
@@ -412,6 +416,27 @@ export async function refreshSubsidiariesAction(code: string): Promise<ContractE
   if (r.state === 'failed') return { error: `${await tr('Matrix’s subsidiaries could not be read')} — ${r.error}` };
   return { error: await tr(subsidiaryRefreshSummary(r)) };
 }
+
+/**
+ * K-4: "Read Modulus now" of the "Client" card — reads Modulus's clients (modulus.pub_clients) again into the mirror. The director
+ * only, on a project whose Contract they may edit. Nothing is written but the mirror (audited, actor « Modulus »).
+ */
+export async function refreshModulusClientsAction(code: string): Promise<ContractEditResult> {
+  if (typeof code !== 'string' || !code) return { error: await tr('Invalid request') };
+  const project = await getProject(code);
+  if (!project) return { error: await tr('Unknown project') };
+  const ctx = await getProjectContext(project.code, 'contract');
+  if (!canSetInternalClient(ctx.viewer.role) || !ctx.canEdit('contract')) return { error: await tr('Only the director reads the clients from Modulus again') };
+  const r = await refreshModulusClients();
+  refresh();
+  if (r.state === 'done') return { ok: true };
+  if (r.state === 'failed') return { error: `${await tr('Modulus is unavailable: the clients could not be read')} — ${r.error}` };
+  return { error: await tr(modulusClientsSummaryText(r.state)) };
+}
+
+/** EN source of a refresh that read nothing. */
+const modulusClientsSummaryText = (state: 'off' | 'refused') =>
+  state === 'off' ? 'Modulus clients connector off' : 'Modulus clients simulation refused on a non-demo database';
 
 /** Fields of an equipment line as the "Equipment" card sends them (strings; the DAL parses them again). */
 export interface EquipmentLineDraft {

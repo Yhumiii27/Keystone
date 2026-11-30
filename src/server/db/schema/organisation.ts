@@ -3,8 +3,9 @@
 import { sql } from 'drizzle-orm';
 import { boolean, char, check, date, doublePrecision, integer, pgTable, text, timestamp, uuid, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { ZoneCode } from '../codes';
+import type { ModulusClientStatus } from '@/domain/modulus-clients';
 import { id, num, timestamps } from './_common';
-import { CODE3_RE, filled, oneOf, shaped } from './_checks';
+import { CODE3_RE, filled, oneOf, rule, shaped } from './_checks';
 import { rateRoles } from './resources';
 
 /** Client organisations (CLIENT_CODES 3167 + clients cited by projects). */
@@ -27,12 +28,33 @@ export const clients = pgTable(
      * per subsidiary; only on an internal client; null when not known yet.
      */
     subsidiaryCode: text('subsidiary_code').unique('clients_subsidiary_code_unique'),
+    /**
+     * K-4 (Modulus D-16): the customer's id in Modulus's register (modulus.pub_clients.id) and its business code (« MINE-KEREBA »);
+     * written by the Modulus connector only (src/server/integrations/modulus/), null for a client Modulus has not published.
+     */
+    modulusId: uuid('modulus_id').unique('clients_modulus_id_unique'),
+    modulusCode: text('modulus_code').unique('clients_modulus_code_unique'),
+    /** K-4: Modulus's status of the customer (prospect until its first order) and its archiving date, as last read. */
+    modulusStatus: text('modulus_status').$type<ModulusClientStatus>(),
+    modulusArchivedAt: timestamp('modulus_archived_at', { withTimezone: true }),
+    /** K-4: last read that published the customer. */
+    modulusSyncedAt: timestamp('modulus_synced_at', { withTimezone: true }),
+    /** K-4: first read that did not publish this client any more (or never did) — flagged, never deleted; null once published. */
+    modulusMissingSince: timestamp('modulus_missing_since', { withTimezone: true }),
   },
   (t) => [
     check('clients_subsidiary_code_check', sql`${t.subsidiaryCode} ~ '^[A-Z]{3}$'`),
     check('clients_subsidiary_internal_check', sql`${t.subsidiaryCode} is null or ${t.isInternal}`),
     filled('clients_name_filled', t.name),
     shaped('clients_code3_shape', t.code3, CODE3_RE),
+    shaped('clients_modulus_code_shape', t.modulusCode, '^[A-Z0-9][A-Z0-9-]{1,23}$'),
+    oneOf<ModulusClientStatus>()('clients_modulus_status_domain', t.modulusStatus, ['prospect', 'client']),
+    // K-4: a linked client carries its code, status and read date; an unlinked one none of them.
+    rule(
+      'clients_modulus_link_check',
+      sql`(${t.modulusId} is null) = (${t.modulusCode} is null) and (${t.modulusId} is null) = (${t.modulusStatus} is null) and (${t.modulusId} is null) = (${t.modulusSyncedAt} is null)`,
+    ),
+    rule('clients_modulus_archived_check', sql`${t.modulusArchivedAt} is null or ${t.modulusId} is not null`),
   ],
 );
 

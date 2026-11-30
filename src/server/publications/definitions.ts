@@ -99,8 +99,30 @@ export const PUB_EQUIPES_PROJETS_COLUMNS = [
   'projet_code', 'matricule', 'personne_nom', 'email', 'origine', 'activite', 'personne_clavis_id', 'role', 'maj_le',
 ] as const;
 
+/**
+ * DK-3 (Vector, owner's answer D-3 of 30 Nov 2026): pub_numeros_projets (new) — the numbers of the project chrono reserved without
+ * a project by another tool (POST /api/v1/project-numbers): a spare part sold by a Modulus offer carries one. One row per
+ * reservation; never a person. A reserved number is never a project's (`pub_projets.numero`), nor the reverse.
+ */
+export function pubNumerosProjetsDefinition(schema = ''): string {
+  const s = schema;
+  return `SELECT r.number       AS numero,
+       r.code,
+       r.client_code3,
+       r.client_name  AS client,
+       r.tool         AS outil,
+       r.reference,
+       r.purpose      AS objet,
+       r.reserved_at  AS reserve_le
+FROM ${s}project_number_reservations r`;
+}
+
+/** Columns of pub_numeros_projets, in order. */
+export const PUB_NUMEROS_PROJETS_COLUMNS = ['numero', 'code', 'client_code3', 'client', 'outil', 'reference', 'objet', 'reserve_le'] as const;
+
 /** Readers to grant (Matrix links, `lecture`). */
 export const PUBLICATION_READERS = {
   pub_projets: ['codex_app', 'cursus_app', 'vigie_app', 'matrix_app', 'arche_app', 'crucible_app', 'ingenium_app', 'vector_app', 'modulus_app'],
   pub_equipes_projets: ['ingenium_app', 'codex_app', 'crucible_app', 'vigie_app', 'arche_app', 'vector_app', 'modulus_app', 'matrix_app'],
+  pub_numeros_projets: ['vector_app', 'modulus_app', 'matrix_app'],
 } as const;

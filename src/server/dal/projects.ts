@@ -2,11 +2,13 @@ import 'server-only';
 // Projects DAL — contract used by the shell and every screen (Drizzle queries over src/server/db).
 import { asc, eq, like, sql } from 'drizzle-orm';
 import { cache } from 'react';
+import { clientChoiceRefusal } from '@/domain/modulus-clients';
 import { equipmentSummary } from '@/domain/project-equipment';
+import { clientsFromModulus } from '@/server/integrations/modulus/clients';
 import { healthOf, type Health, type HealthThresholds } from '@/domain/health';
 import { getDb, type DB, type Tx } from '@/server/db/client';
 import { clientCode3, machineType, stage, type CalendarCode, type CostType, type MachineTypeCode, type StageCode } from '@/server/db/codes';
-import { clients, countries, persons, projectControls, projectSites, projects } from '@/server/db/schema';
+import { clients, countries, persons, projectControls, projectNumberReservations, projectSites, projects } from '@/server/db/schema';
 import type { ZoneKey } from '@/server/session';
 import { getCostControl, type CostControl } from './cost';
 import { listProjectEvms, type ProjectEvm } from './evm';
@@ -216,8 +218,9 @@ export async function getProjectData(code: string): Promise<ProjectData | null> 
  */
 export async function nextProjectNumber(q?: DB | Tx): Promise<string> {
   const db = q ?? (await getDb());
+  // DK-3: the numbers reserved without a project (project_number_reservations) are taken too.
   const [{ max }] = await db
-    .select({ max: sql<number | null>`max(cast(substring(${projects.number} from 2) as integer))` })
+    .select({ max: sql<number | null>`greatest(max(cast(substring(${projects.number} from 2) as integer)), (select max(cast(substring(${projectNumberReservations.number} from 2) as integer)) from ${projectNumberReservations}))` })
     .from(projects);
   return '#' + String((max ?? 0) + 1).padStart(3, '0');
 }
@@ -269,7 +272,10 @@ export async function createProject(input: NewProjectInput): Promise<string> {
     const code = `${code3}-${number.slice(1)}`;
     let clientId: string | null = null;
     if (input.client) {
-      const [c] = await tx.select({ id: clients.id }).from(clients).where(eq(clients.name, input.client));
+      const [c] = await tx.select({ id: clients.id, modulusId: clients.modulusId, modulusArchivedAt: clients.modulusArchivedAt }).from(clients).where(eq(clients.name, input.client));
+      // K-4: with the Modulus mirror on, a project takes a client Modulus publishes (a new client is created in Modulus).
+      const refusal = clientChoiceRefusal(clientsFromModulus(), c ?? null);
+      if (refusal) throw new Error(refusal);
       if (c) clientId = c.id;
       else {
         const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${clients.sortOrder}), 0)::int` }).from(clients);

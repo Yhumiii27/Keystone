@@ -1,0 +1,17 @@
+{
+  "Clients are managed in Modulus": "Les clients sont gérés dans Modulus",
+  "Clients are managed in Modulus: create a new client there": "Les clients sont gérés dans Modulus : créez-y un nouveau client",
+  "Clients are managed in Modulus: choose a client Modulus publishes, or create it in Modulus first": "Les clients sont gérés dans Modulus : choisissez un client publié par Modulus, ou créez-le d’abord dans Modulus",
+  "Clients are managed in Modulus: change this client in Modulus": "Les clients sont gérés dans Modulus : modifiez ce client dans Modulus",
+  "This client is archived in Modulus": "Ce client est archivé dans Modulus",
+  "Not published by Modulus": "Absent de Modulus",
+  "Archived in Modulus": "Archivé dans Modulus",
+  "Open in Modulus": "Ouvrir dans Modulus",
+  "Read Modulus now": "Lire Modulus maintenant",
+  "Clients read from Modulus": "Clients lus dans Modulus",
+  "Only the director reads the clients from Modulus again": "Seul le directeur relit les clients dans Modulus",
+  "Modulus is unavailable: the clients could not be read": "Modulus est indisponible : les clients n’ont pas pu être lus",
+  "Modulus clients connector off": "Connecteur des clients de Modulus désactivé",
+  "Modulus clients simulation refused on a non-demo database": "Simulation des clients de Modulus refusée hors base de démonstration",
+  "Choose a client": "Choisissez un client"
+}

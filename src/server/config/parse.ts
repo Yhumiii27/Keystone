@@ -23,6 +23,7 @@ import { parseGroupRoleMap } from '@/domain/auth';
 import { BACKUP_DEFAULTS, BACKUP_EVERY_MIN_RANGE, parseBackupRetention, type BackupRetention } from '@/domain/backup';
 import { parseClockSetting, type ClockSetting } from '@/domain/clock';
 import { DEFAULT_REMINDERS_AT, parseTimeOfDay } from '@/domain/jobs';
+import { parseReservationKeys, type ReservationTool } from '@/domain/project-numbers';
 
 export const SEED_MODES = ['demo', 'production'] as const;
 /** What a NEW database is seeded with (KEYSTONE_SEED): the prototype data set, or reference data only (A-15). */
@@ -73,6 +74,15 @@ export type VigieSource = (typeof VIGIE_SOURCES)[number];
  */
 export const MATRIX_SOURCES = ['server', 'simulation', 'off'] as const;
 export type MatrixSource = (typeof MATRIX_SOURCES)[number];
+/**
+ * K-4 (Modulus D-16): where the Modulus connector reads modulus.pub_clients (Modulus is the group's CRM): `server` = on the shared
+ * PostgreSQL server (Keystone's role only SELECTs it, Matrix link keystone_app → modulus.pub_clients), `simulation` = Modulus's
+ * demo customers (a demo database only), `off` (default) = Keystone stays the source of its clients, as before.
+ */
+export const MODULUS_SOURCES = ['server', 'simulation', 'off'] as const;
+export type ModulusSource = (typeof MODULUS_SOURCES)[number];
+/** Modulus's local address on the owner's Mac (Norma registry: port 3800). */
+export const DEFAULT_MODULUS_URL = 'http://localhost:3800';
 /** Arche's local address on the owner's Mac (Arche CLAUDE.md: port 3400). */
 export const DEFAULT_ARCHE_URL = 'http://localhost:3400';
 
@@ -151,6 +161,16 @@ export interface KeystoneConfig {
    * else `simulation`).
    */
   matrix: { source: MatrixSource };
+  /**
+   * K-4: Modulus, the group's CRM. `source` = where the clients are read (MODULUS_SOURCE; default `off`: Keystone keeps its
+   * clients), `url` = its web app (deep links `<url>/customers/<code>`).
+   */
+  modulus: { source: ModulusSource; url: string };
+  /**
+   * DK-3: the keys of the tools allowed to reserve a number of the project chrono (PROJECT_NUMBERS_KEYS, `vector=<key>,…`);
+   * empty = POST /api/v1/project-numbers refuses every call.
+   */
+  projectNumbers: { keys: Partial<Record<ReservationTool, string>> };
   ai: { anthropicApiKeySet: boolean; enabled: boolean; model: string | null; fallbacks: boolean };
   /** Secret values present in the environment: the logger masks them wherever they appear. */
   secrets: string[];
@@ -320,6 +340,21 @@ const VARS = {
     .transform((v) => v.toLowerCase())
     .pipe(z.enum(MATRIX_SOURCES, { message: 'must be "server", "simulation" or "off"' }))
     .optional(),
+  // K-4 (Modulus D-16): where the clients (modulus.pub_clients) are read, and Modulus's web app for the deep links.
+  MODULUS_SOURCE: z
+    .string()
+    .transform((v) => v.toLowerCase())
+    .pipe(z.enum(MODULUS_SOURCES, { message: 'must be "server", "simulation" or "off"' }))
+    .optional(),
+  MODULUS_URL: httpUrl.optional(),
+  // DK-3: the keys of the tools that reserve a number of the project chrono (`vector=<key>,modulus=<key>`).
+  PROJECT_NUMBERS_KEYS: z
+    .string()
+    .superRefine((v, ctx) => {
+      const r = parseReservationKeys(v);
+      if (!r.ok) ctx.addIssue({ code: 'custom', message: r.error });
+    })
+    .optional(),
 } as const;
 
 export type ConfigVariable = keyof typeof VARS;
@@ -328,6 +363,7 @@ export const CONFIG_VARIABLES = Object.keys(VARS) as ConfigVariable[];
 /** Variables whose value is a secret (masked in logs, never echoed in messages). */
 const SECRET_VARIABLES: ConfigVariable[] = [
   'CURSUS_API_KEY', 'KEYSTONE_API_KEY', 'CURSUS_EVENTS_KEY', 'VIGIE_API_KEY', 'ANTHROPIC_API_KEY', 'KEYSTONE_SESSION_SECRET', 'ENTRA_CLIENT_SECRET', 'MATRIX_TOKEN',
+  'PROJECT_NUMBERS_KEYS',
 ];
 
 type Values = { [K in ConfigVariable]: z.output<(typeof VARS)[K]> };
@@ -459,6 +495,11 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
   // Matrix D21: matrix.pub_filiales is read on the shared server only (a PGlite database has no matrix schema).
   if (v.MATRIX_SOURCE === 'server' && !v.DATABASE_URL) errors.push({ variable: 'MATRIX_SOURCE', message: 'is "server" but DATABASE_URL is not set (Matrix’s subsidiaries are read on the shared PostgreSQL server)' });
   const matrixSource: MatrixSource = v.MATRIX_SOURCE && !(v.MATRIX_SOURCE === 'server' && !v.DATABASE_URL) ? v.MATRIX_SOURCE : v.DATABASE_URL ? 'server' : 'simulation';
+  // K-4: modulus.pub_clients is read on the shared server only (a PGlite database has no modulus schema).
+  if (v.MODULUS_SOURCE === 'server' && !v.DATABASE_URL) errors.push({ variable: 'MODULUS_SOURCE', message: 'is "server" but DATABASE_URL is not set (Modulus’s clients are read on the shared PostgreSQL server)' });
+  const modulusSource: ModulusSource = v.MODULUS_SOURCE && !(v.MODULUS_SOURCE === 'server' && !v.DATABASE_URL) ? v.MODULUS_SOURCE : 'off';
+  if (production && modulusSource !== 'off' && !v.MODULUS_URL) warnings.push({ variable: 'MODULUS_URL', message: 'is not set: links open Modulus on localhost' });
+  const reservationKeys = v.PROJECT_NUMBERS_KEYS ? parseReservationKeys(v.PROJECT_NUMBERS_KEYS) : null;
   if (production && !v.ARCHE_URL) warnings.push({ variable: 'ARCHE_URL', message: 'is not set: links open Arche on localhost' });
 
   // Demo mode in production (R-038): "View as" with no sign-in, the director by default. Refused with the production data
@@ -506,7 +547,7 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
   // R-013: a pinned date in production is a demonstration setting; real use needs the real clock.
   if (production && v.KEYSTONE_CLOCK?.kind === 'fixed')
     warnings.push({ variable: 'KEYSTONE_CLOCK', message: 'pins the business date in production: lateness, due dates and dated writes ignore the real date' });
-  const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL)].filter((s): s is string => !!s && s.length >= 4);
+  const secrets = [...SECRET_VARIABLES.map((n) => v[n] as string | undefined), ...Object.values(reservationKeys?.ok ? reservationKeys.keys : {}), urlPassword(v.DATABASE_URL), urlPassword(v.MATRIX_URL)].filter((s): s is string => !!s && s.length >= 4);
 
   return {
     errors,
@@ -529,6 +570,8 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
       vigie: { source: vigieSource },
       arche: { url: v.ARCHE_URL ?? DEFAULT_ARCHE_URL, source: archeSource },
       matrix: { source: matrixSource },
+      modulus: { source: modulusSource, url: v.MODULUS_URL ?? DEFAULT_MODULUS_URL },
+      projectNumbers: { keys: reservationKeys?.ok ? reservationKeys.keys : {} },
       ai: { anthropicApiKeySet: !!anthropic, enabled: !!anthropic && v.KEYSTONE_AI !== 'off', model: v.KEYSTONE_AI_MODEL ?? null, fallbacks: v.KEYSTONE_AI_FALLBACKS !== 'off' },
       secrets: [...new Set(secrets)],
     },

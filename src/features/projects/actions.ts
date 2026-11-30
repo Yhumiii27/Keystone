@@ -5,6 +5,7 @@
 // My projects, the shell…). Messages are English source strings (the client shows them with toast showEn).
 import { revalidatePath } from 'next/cache';
 import { RESERVED_CLIENT_CODE } from '@/domain/subsidiaries';
+import { CLIENT_ARCHIVED_IN_MODULUS, CLIENT_NOT_IN_MODULUS } from '@/domain/modulus-clients';
 import { effectiveDateError, isTransitionAllowed, moveError } from '@/domain/lifecycle';
 import { stage as stageCodec, type StageCode } from '@/server/db/codes';
 import { BL1_DELIVERABLE_MESSAGE, bl1TickRefused } from '@/domain/baseline-policy';
@@ -164,6 +165,8 @@ export async function createProjectAction(draft: NewProjectDraft): Promise<Creat
   } catch (e) {
     // Matrix D21: the client's proposed code is a group subsidiary's (an EN source string the wizard translates).
     if (e instanceof Error && e.message === RESERVED_CLIENT_CODE) return { ok: false, error: RESERVED_CLIENT_CODE };
+    // K-4: with the Modulus mirror on, the client must be one Modulus publishes, not archived (EN source strings).
+    if (e instanceof Error && (e.message === CLIENT_NOT_IN_MODULUS || e.message === CLIENT_ARCHIVED_IN_MODULUS)) return { ok: false, error: e.message };
     logError('createProjectAction', e);
     return { ok: false, error: 'The project could not be created' };
   }

@@ -32,6 +32,9 @@ import type { ImportPreviewRow } from '@/server/dal/import-jobs';
 import { INTERCHANGE_DEFAULTS } from './defaults';
 import { fmt } from './messages';
 import { assertClientCodeFree } from '@/server/dal/internal-client';
+import { takenProjectIdentities } from '@/server/dal/project-numbers';
+import { clientChoiceRefusal } from '@/domain/modulus-clients';
+import { clientsFromModulus } from '@/server/integrations/modulus/clients';
 import { longDateText, monthIndex, monthText, planDateText, round1, round2, type ImportedActivity, type ImportedCalendar, type ImportedSchedule, type IsoDate } from './model';
 
 type Q = DB | Tx;
@@ -619,15 +622,17 @@ async function createImportedProject(tx: Tx, s: ImportedSchedule, plan: Schedule
   const client = (opts.client ?? s.company ?? '').trim().slice(0, 120);
   const name = ((opts.projectName ?? '').trim() || s.name || 'Imported schedule').slice(0, 200);
   const [existing, [registered], [{ min }]] = await Promise.all([
-    tx.select({ code: projects.code, number: projects.number, analytic: projects.analyticCode }).from(projects),
-    client ? tx.select({ id: clients.id, code3: clients.code3 }).from(clients).where(eq(clients.name, client)) : Promise.resolve([]),
+    takenProjectIdentities(tx),
+    client ? tx.select({ id: clients.id, code3: clients.code3, modulusId: clients.modulusId, modulusArchivedAt: clients.modulusArchivedAt }).from(clients).where(eq(clients.name, client)) : Promise.resolve([]),
     tx.select({ min: sql<number>`coalesce(min(${projects.sortOrder}), 1)::int` }).from(projects),
   ]);
+  // K-4: with the Modulus mirror on, the imported project takes a client Modulus publishes.
+  const refusal = clientChoiceRefusal(clientsFromModulus(), registered ?? null);
+  if (client && refusal) throw new Error(refusal);
   // Matrix D21: a code proposed from the client's name may not be the code of a group subsidiary the client is not.
   if (!registered?.code3) await assertClientCodeFree(tx, clientCode3(client, null), client);
-  const ident = allocateProjectIdentity({
-    code3: clientCode3(client, registered?.code3), numbers: existing.map((p) => p.number), codes: existing.map((p) => p.code), analytics: existing.map((p) => p.analytic),
-  });
+  // DK-3: the numbers reserved without a project are taken too (`existing` holds them).
+  const ident = allocateProjectIdentity({ code3: clientCode3(client, registered?.code3), ...existing });
   let clientId = registered?.id ?? null;
   if (client && !clientId) {
     const [{ max }] = await tx.select({ max: sql<number>`coalesce(max(${clients.sortOrder}), 0)::int` }).from(clients);
