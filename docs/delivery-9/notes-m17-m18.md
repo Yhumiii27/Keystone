@@ -36,6 +36,9 @@ Garde-fou : `src/server/db/pub-views-owned-by-matrix.test.ts` refuse toute migra
 | Écriture reçue | Cursus | événements RH (flux F03) | API de Keystone (`/api/cursus/v1`) | oui |
 | Écriture reçue | Vigie | retours par ses connecteurs | API | oui |
 | Publication | — | 22 vues `pub_` de Keystone (liste de M-18) | migrations 0035 à 0071, reprises par Matrix | oui |
+| Lecture (30 nov. 2026, K-4) | Modulus | `modulus.pub_clients` (miroir des clients, `MODULUS_SOURCE`) | vue `pub_`, lien `lecture` `keystone_app` → `modulus.pub_clients` (demandé à Matrix par Modulus, M-3) | oui |
+| Écriture reçue (30 nov. 2026, DK-3) | Vector, Modulus | réservation d’un numéro du chrono des projets | API de Keystone (`POST /api/v1/project-numbers`, clé par outil) | oui |
+| Publication (30 nov. 2026, DK-3) | — | `pub_numeros_projets` (requête de référence `pubNumerosProjetsDefinition`, lecteurs `vector_app`, `modulus_app`, `matrix_app`) | à appliquer par Matrix (M-18) | oui |
 
 Aucune lecture d’une table d’un autre outil ni aucune écriture SQL dans un autre schéma n’a été trouvée : rien à signaler à
 Matrix. Les demandes de Keystone en cours chez Matrix (Power BI `bi_reader`, colonne `categorie` de `pub_projets`, entrée du

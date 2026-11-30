@@ -290,17 +290,36 @@ export function NewProjectWizard({ open, onClose, step, onStepChange, setup, dra
               />
             </div>
           </Field>
-          <Field label={t('Client / sponsor')} htmlFor={`${id}-client`} required>
-            <Input
-              id={`${id}-client`}
-              value={draft.client}
-              onChange={(e) => onDraft({ client: e.target.value })}
-              placeholder={t('Logistics business unit')}
-              maxLength={200}
+          {setup.clientsFromModulus ? (
+            // K-4: the clients are Modulus's — the project takes one Modulus publishes; a new client is created in Modulus.
+            <Field
+              label={t('Client / sponsor')}
+              htmlFor={`${id}-client`}
               required
-              aria-required
-            />
-          </Field>
+              hint={<a href={setup.clientsFromModulus.registerHref} target="_blank" rel="noreferrer">{t('Clients are managed in Modulus: create a new client there')}</a>}
+            >
+              <Select
+                id={`${id}-client`}
+                value={draft.client}
+                onChange={(e) => onDraft({ client: e.target.value })}
+                options={[{ value: '', label: t('Choose a client') }, ...setup.clientsFromModulus.clients.map((c) => ({ value: c, label: dataText(c, lang) }))]}
+                required
+                aria-required
+              />
+            </Field>
+          ) : (
+            <Field label={t('Client / sponsor')} htmlFor={`${id}-client`} required>
+              <Input
+                id={`${id}-client`}
+                value={draft.client}
+                onChange={(e) => onDraft({ client: e.target.value })}
+                placeholder={t('Logistics business unit')}
+                maxLength={200}
+                required
+                aria-required
+              />
+            </Field>
+          )}
           <Field label={t('Currency')}>
             <Segmented
               fullWidth

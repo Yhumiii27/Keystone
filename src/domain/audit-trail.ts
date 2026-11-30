@@ -8,7 +8,7 @@
  */
 export const SYSTEM_ACTORS: readonly string[] = [
   'System', 'Keystone', 'Lucca', 'Codex', 'Cursus', 'Vigie', 'Sage X3', 'SolidWorks PDM', 'PDM', 'MS Project', 'Microsoft Teams',
-  'Outlook / Exchange', 'E-mail (SMTP)', 'IT · configuration file',
+  'Outlook / Exchange', 'E-mail (SMTP)', 'IT · configuration file', 'Modulus', 'Vector',
 ];
 const SYSTEMS = new Set(SYSTEM_ACTORS.map((s) => s.toLowerCase()));
 

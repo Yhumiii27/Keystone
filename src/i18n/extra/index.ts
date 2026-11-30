@@ -86,6 +86,7 @@ import d9ExpeditingFx from './d9-expediting-fx.json';
 import d9CapexNeeds from './d9-capex-needs.json';
 import d9InternalClient from './d9-internal-client.json';
 import d9MatrixSubsidiaries from './d9-matrix-subsidiaries.json';
+import d9ModulusClients from './d9-modulus-clients.json';
 import d9CatalogueScreen from './d9-catalogue-screen.json';
 import d9Reminders from './d9-reminders.json';
 import d9UxA11y from './d9-ux-a11y.json';
@@ -181,6 +182,7 @@ export const EXTRA_FR: Record<string, string> = {
   ...d9CapexNeeds,
   ...d9InternalClient,
   ...d9MatrixSubsidiaries,
+  ...d9ModulusClients,
   ...d9CatalogueScreen,
   ...d9CapexMilestones,
   ...d9EngineeringPack,

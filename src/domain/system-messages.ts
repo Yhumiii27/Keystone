@@ -151,6 +151,28 @@ const MESSAGES = {
     (p) => `Client ${p.client} marked external`,
     (p, f) => `Client ${f.data(p.client)} marqué externe`,
   ),
+  // K-4: the clients connector applied a read of modulus.pub_clients (actor « Modulus »).
+  'client.modulusAdded': def(
+    { client: 'data', code: 'ref' },
+    (p) => `Client ${p.client} added from Modulus · ${p.code}`,
+    (p, f) => `Client ${f.data(p.client)} ajouté depuis Modulus · ${p.code}`,
+  ),
+  'client.modulusUpdated': def(
+    { client: 'data', code: 'ref' },
+    (p) => `Client ${p.client} updated from Modulus · ${p.code}`,
+    (p, f) => `Client ${f.data(p.client)} mis à jour depuis Modulus · ${p.code}`,
+  ),
+  'client.modulusMissing': def(
+    { client: 'data' },
+    (p) => `Client ${p.client} not published by Modulus`,
+    (p, f) => `Client ${f.data(p.client)} absent de Modulus`,
+  ),
+  // DK-3: a number of the project chrono reserved without a project by another tool (Vector, Modulus).
+  'project.numberReserved': def(
+    { number: 'ref', code: 'ref', tool: 'ref', reference: 'data' },
+    (p) => `Project number ${p.number} (${p.code}) reserved by ${p.tool} · ${p.reference}`,
+    (p, f) => `Numéro de projet ${p.number} (${p.code}) réservé par ${p.tool} · ${f.data(p.reference)}`,
+  ),
   // R-185: the project's equipment lines edited on the Contract screen (audit trail and activity feed; "3 × MEMU").
   'project.equipmentAdded': def(
     { ref: 'ref', equipment: 'ref' },

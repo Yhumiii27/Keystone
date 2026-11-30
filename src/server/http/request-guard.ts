@@ -15,7 +15,7 @@ import { headers as nextHeaders } from 'next/headers';
 // stuck client from flooding the server with uploads, file generations or paid Claude analyses.
 
 /** Kinds of rate-limited requests. */
-export type RateBucket = 'upload' | 'import' | 'export' | 'analysis' | 'report' | 'events';
+export type RateBucket = 'upload' | 'import' | 'export' | 'analysis' | 'report' | 'events' | 'reservations';
 
 /** Requests allowed per client within `windowMs`. */
 export const RATE_LIMITS: Readonly<Record<RateBucket, { limit: number; windowMs: number }>> = {
@@ -34,6 +34,8 @@ export const RATE_LIMITS: Readonly<Record<RateBucket, { limit: number; windowMs:
    * a 429 is retryable (Retry-After) in the contract.
    */
   events: { limit: 600, windowMs: 60_000 },
+  /** DK-3: project numbers reserved or listed by another tool (one call per spare-part request). */
+  reservations: { limit: 60, windowMs: 60_000 },
 };
 
 /** EN source message of a refusal (translated by the caller). */

@@ -19,6 +19,7 @@ import type { Lang, T } from '@/i18n/translate';
 import { BudgetRateForm } from './budget-rate-form';
 import { CapexLinkForm } from './capex-link-form';
 import { InternalClientForm } from './internal-client-form';
+import { ModulusRefreshButton } from './modulus-refresh-button';
 import { FormButton } from './form-button';
 import type { ContractView, CurrencyView } from './model';
 import { EditMilestoneButton, ReleaseBondButton, RemoveMilestoneButton, SendAmendmentButton, SignAmendmentButton } from './row-actions';
@@ -120,10 +121,16 @@ export function InternalClientTag({ t }: { t: T }) {
  * "Client" card (R-190, Arche K-05): the project's registered client, external or a group subsidiary (internal client — it follows
  * the project in the CAPEX application, never in the client portal), published in pub_projets; the editor for the director.
  */
-export function ProjectClientCard({ client, code, canEdit, subsidiaries, subsidiarySource = 'matrix', t, lang }: {
-  client: { name: string; isInternal: boolean; subsidiaryCode: string | null } | null; code: string; canEdit: boolean;
+export function ProjectClientCard({ client, code, canEdit, subsidiaries, subsidiarySource = 'matrix', modulus = null, t, lang }: {
+  client: { name: string; isInternal: boolean; subsidiaryCode: string | null; modulusArchived?: boolean; modulusMissing?: boolean } | null; code: string; canEdit: boolean;
   /** Matrix D21: the subsidiaries offered, and where they come from (Matrix, or the CAPEX application while Matrix has none). */
-  subsidiaries: { code: string; name: string }[]; subsidiarySource?: 'matrix' | 'capex'; t: T; lang: Lang;
+  subsidiaries: { code: string; name: string }[]; subsidiarySource?: 'matrix' | 'capex';
+  /**
+   * K-4: the clients come from Modulus (MODULUS_SOURCE not `off`) — the card is read-only, with a link to the customer's sheet in
+   * Modulus (`href`: the customer's sheet, else Modulus's register); null = Keystone is the source (the director's editor).
+   */
+  modulus?: { href: string } | null;
+  t: T; lang: Lang;
 }) {
   if (!client) return null;
   const options = subsidiaries.map((x) => ({ value: x.code, label: `${x.code} · ${dataText(x.name, lang)}` }));
@@ -144,7 +151,16 @@ export function ProjectClientCard({ client, code, canEdit, subsidiaries, subsidi
         <span className={s.num}>{client.isInternal ? (client.subsidiaryCode ?? '—') : ''}</span>
         <span className={s.meta}>{client.isInternal ? t('Group subsidiary') : t('External client')}</span>
       </div>
-      {canEdit && (
+      {modulus && (
+        <div className={s.rateLine}>
+          <span className={s.meta}>
+            {client.modulusMissing ? t('Not published by Modulus') : client.modulusArchived ? t('Archived in Modulus') : t('Clients are managed in Modulus')}
+          </span>
+          <a className={s.meta} href={modulus.href} target="_blank" rel="noreferrer">{t('Open in Modulus')}</a>
+          {canEdit ? <ModulusRefreshButton code={code} labels={{ refresh: t('Read Modulus now'), refreshed: t('Clients read from Modulus') }} /> : <span />}
+        </div>
+      )}
+      {canEdit && !modulus && (
         <InternalClientForm
           code={code}
           isInternal={client.isInternal}

@@ -32,6 +32,8 @@ describe('jobs and schedules', () => {
       ['capex-needs', 15, 10],
       // Delivery 9 (Matrix D21): the group's subsidiaries read from matrix.pub_filiales, hourly.
       ['matrix-subsidiaries', 60, 10],
+      // Delivery 9 (K-4): the clients read from modulus.pub_clients, hourly (off by default).
+      ['modulus-clients', 60, 10],
       // Delivery 9 (R-199): deadline reminders and the weekly reports, every morning at the reminders hour.
       ['deadline-reminders', 1440, 30], ['scheduled-reports', 1440, 60],
       // Delivery 9 (R-036, R-015): immediate e-mails left waiting, the indicator alerts, the daily digest.

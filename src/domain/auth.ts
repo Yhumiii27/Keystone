@@ -279,9 +279,9 @@ export const AUTH_PATHS = {
 export const HEALTH_PATHS = ['/api/health'] as const;
 /**
  * R-029 (NEW-CURSUS-7): endpoints another application calls with its own key (no session): Cursus's events — the address of
- * Cursus's contract and Keystone's earlier alias.
+ * Cursus's contract and Keystone's earlier alias; DK-3: the project numbers another tool reserves (Vector, Modulus).
  */
-export const INBOUND_API_PATHS = ['/api/cursus/v1/evenements', '/api/integrations/cursus/events'] as const;
+export const INBOUND_API_PATHS = ['/api/cursus/v1/evenements', '/api/integrations/cursus/events', '/api/v1/project-numbers'] as const;
 
 const STATIC_FILE_RE = /\.(?:ico|png|jpe?g|gif|svg|webp|avif|woff2?|ttf|otf|css|js|map|txt|webmanifest)$/i;
 

@@ -148,6 +148,13 @@ const RUNS: Record<JobName, () => Promise<JobOutcome>> = {
     const counts: Record<string, number> = r.state === 'done' ? { subsidiaries: r.subsidiaries, active: r.active, skipped: r.skipped } : {};
     return { summary: subsidiaryRefreshSummary(r), counts, warn: r.state === 'failed' || (r.state === 'done' && r.skipped > 0) };
   },
+  // ── Delivery 9 · K-4: modulus.pub_clients read into the clients mirror. A failed read changes nothing (warning).
+  'modulus-clients': async (): Promise<JobOutcome> => {
+    const { refreshModulusClients, modulusClientsSummary } = await import('@/server/integrations/modulus/clients');
+    const r = await refreshModulusClients();
+    const counts: Record<string, number> = r.state === 'done' ? { read: r.read, created: r.created, updated: r.updated, missing: r.missing, conflicts: r.conflicts, skipped: r.skipped } : {};
+    return { summary: modulusClientsSummary(r), counts, warn: r.state === 'failed' || (r.state === 'done' && (r.skipped > 0 || r.conflicts > 0)) };
+  },
   // ── Delivery 9 · R-199: deadline reminders (bell + e-mail), one per person and run; failed e-mails are a warning.
   'deadline-reminders': async (): Promise<JobOutcome> => {
     const r = await (await import('@/server/dal/reminders')).runDeadlineReminders();

@@ -8,7 +8,8 @@
 // milestones, the guarantees' release (R-079). Delivery 9 (R-185): the project's "Equipment" card (equipment lines); R-190: the
 // "Client" card (external client or group subsidiary — the director sets it). R-158: the "Incoterm" card (the contract's Incoterm and
 // named place, the contract editors set it; the Shipments screen organises the transport from it). R-196: the "Project category" card
-// (client project or R&D project — the director and the project's leads change it).
+// (client project or R&D project — the director and the project's leads change it). K-4: with MODULUS_SOURCE not `off`, the
+// "Client" card is read-only (the clients are Modulus's), with a link to the customer's sheet in Modulus.
 import { EmptyState } from '@/components/app/EmptyState';
 import { Stack } from '@/components/app/SectionCard';
 import { PageHeader } from '@/components/app/shell/page-header';
@@ -33,6 +34,8 @@ import { listMachineTypeOptions } from '@/server/dal/mtypes';
 import { listProjectEquipments } from '@/server/dal/project-equipment';
 import { getCapexLink } from '@/server/dal/capex-link';
 import { getProjectClient, listSubsidiaries } from '@/server/dal/internal-client';
+import { clientsFromModulus, modulusUrl } from '@/server/integrations/modulus/clients';
+import { modulusCustomerHref, modulusCustomersHref } from '@/server/integrations/modulus/links';
 import { getContract } from '@/server/dal/contract';
 import { getProjectFx } from '@/server/dal/currency';
 import { getProjectContext } from '@/server/project-context';
@@ -58,7 +61,9 @@ export default async function ContractPage({ params }: { params: Promise<{ code:
   // Matrix's subsidiaries (D21; the CAPEX mirror's while Matrix publishes none).
   const clientCard = (
     <ProjectClientCard
-      client={client} code={projectCode} canEdit={canSetClient} subsidiaries={subsidiaries?.list ?? []} subsidiarySource={subsidiaries?.source ?? 'matrix'} t={t} lang={lang}
+      client={client} code={projectCode} canEdit={canSetClient} subsidiaries={subsidiaries?.list ?? []} subsidiarySource={subsidiaries?.source ?? 'matrix'}
+      modulus={clientsFromModulus() ? { href: client?.modulusCode ? modulusCustomerHref(modulusUrl(), client.modulusCode) : modulusCustomersHref(modulusUrl()) } : null}
+      t={t} lang={lang}
     />
   );
   // R-185: the project's equipment lines; the director and the project's leads edit them (also on a project without contract).
