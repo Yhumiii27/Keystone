@@ -34,9 +34,13 @@ describe('canSeeProject', () => {
   it('a normal project is seen by everyone', () => {
     expect(canSeeProject({ role: 'member', personId: 'x', short: 'X' }, 'normal', [])).toBe(true);
   });
-  it('a confidential project only by its team — the director included (default)', () => {
-    expect(DIRECTOR_SEES_CONFIDENTIAL).toBe(false);
-    expect(canSeeProject({ role: 'director', personId: null, short: 'M. Lefebvre' }, 'confidential', team)).toBe(false);
+  it('a confidential project only by its team — and by the portfolio director, on the team or not (CF-1)', () => {
+    expect(DIRECTOR_SEES_CONFIDENTIAL).toBe(true);
+    expect(canSeeProject({ role: 'director', personId: null, short: 'M. Lefebvre' }, 'confidential', team)).toBe(true);
+    expect(canSeeProject({ role: 'director', personId: 'not-on-team', short: '?' }, 'confidential', team)).toBe(true);
+    expect(onProjectTeam({ role: 'director', personId: 'not-on-team', short: '?' }, team)).toBe(false);
+    for (const role of ['depthead', 'englead', 'quality', 'procurement', 'finance', 'logistics', 'member'] as const)
+      expect(canSeeProject({ role, personId: 'not-on-team', short: '?' }, 'confidential', team), role).toBe(false);
     expect(canSeeProject({ role: 'pm', personId: 'pm', short: '?' }, 'confidential', team)).toBe(true);
     expect(canSeeProject({ role: 'pm', personId: 'other', short: 'A. Naveau' }, 'confidential', team)).toBe(false);
   });

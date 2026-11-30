@@ -9,8 +9,9 @@
 // added), the people assigned to one of its tasks (task assignee, or named on a planning activity) and its stakeholders who are internal persons; published in
 // pub_equipes_projets (one row per person and origin).
 // ING-29: a confidential project is seen only by its team; for anybody else it is absent from every list, search, counter,
-// export and portfolio aggregate, and its pages answer 404. The portfolio director is NOT an exception (default
-// DIRECTOR_SEES_CONFIDENTIAL = false, open question for the owner): a director sees a confidential project once on its team.
+// export and portfolio aggregate, and its pages answer 404. CF-1 (owner, 30 Nov 2026: « Oui, le directeur (de portefeuille) voit
+// tous les projets confidentiels ») — the portfolio director (role `director`) is the one exception: it sees every confidential
+// project, on its team or not (DIRECTOR_SEES_CONFIDENTIAL). Being seen by the director does not put the director on the team.
 // Pure rules here; the data layer (src/server/dal/project-visibility.ts) feeds them.
 import type { RoleKey } from '@/config/screens';
 import type { ProjectAccess } from './rights';
@@ -27,8 +28,8 @@ export const PROJECT_CONFIDENTIALITY_LABEL: Record<ProjectConfidentiality, strin
 /** Published value of `pub_projets.confidentialite` (French, like the other published states). */
 export const PUBLISHED_CONFIDENTIALITY: Record<ProjectConfidentiality, 'normal' | 'confidentiel'> = { normal: 'normal', confidential: 'confidentiel' };
 
-/** Default (27 Nov 2026, open for the owner): the portfolio director sees a confidential project only when on its team. */
-export const DIRECTOR_SEES_CONFIDENTIAL = false;
+/** CF-1 (owner, 30 Nov 2026): the portfolio director (role `director`) sees every confidential project, on its team or not. */
+export const DIRECTOR_SEES_CONFIDENTIAL = true;
 
 /** Where a person's place in the project team comes from (`pub_equipes_projets.origine`). */
 export const TEAM_ORIGINS = ['equipe', 'affectation', 'partie_prenante'] as const;
@@ -95,7 +96,7 @@ export function canSeeProject(v: VisibilityViewer, confidentiality: ProjectConfi
 }
 
 /**
- * Who sets a project's confidentiality: its leads (PM of record, co-PM, deputy) and the director — the director only on a project
- * it sees (a confidential one: once on its team). Audited.
+ * Who sets a project's confidentiality: its leads (PM of record, co-PM, deputy) and the director (who sees every project, CF-1).
+ * Audited.
  */
 export const canSetConfidentiality = (role: RoleKey, a: Pick<ProjectAccess, 'lead'>) => role === 'director' || a.lead;

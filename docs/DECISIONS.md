@@ -485,10 +485,13 @@ Appliqué (note `docs/delivery-9/notes-confidentiality.md`) :
   portefeuille (les totaux sont calculés sans lui pour qui n'est pas de l'équipe) ; ses pages répondent 404.
 - **Publication** (demandée à Matrix, M-18) : `confidentialite` en fin de `pub_projets` ; nouvelle vue `pub_equipes_projets`.
 
-Choix par défaut, ouverts pour le propriétaire :
-- **CF-1 · Le directeur de portefeuille voit-il les projets confidentiels dont il n'est pas membre ?** : Non, seulement une fois
-  ajouté à l'équipe (`DIRECTOR_SEES_CONFIDENTIAL = false`) ★
-- **CF-2 · Totaux du portefeuille** : un projet confidentiel est exclu des totaux pour qui n'est pas de son équipe (les totaux
-  diffèrent donc selon la personne) ★
+Questions au propriétaire (réponses du 30 nov. 2026) :
+- **CF-1 · Le directeur de portefeuille voit-il les projets confidentiels dont il n'est pas membre ?** : **décidée** (propriétaire,
+  30 nov. 2026, autre choix que le défaut) : « Oui, le directeur (de portefeuille) voit tous les projets confidentiels. » Le rôle
+  `director` voit tous les projets confidentiels, de l'équipe ou non (`DIRECTOR_SEES_CONFIDENTIAL = true`) ; l'équipe publiée
+  (`pub_equipes_projets`) ne change pas, donc Ingenium et Codex, qui lisent l'équipe, ne le montrent au directeur que s'il en est.
+- **CF-2 · Totaux du portefeuille** : **décidée** (propriétaire, 30 nov. 2026 : défaut) — un projet confidentiel est exclu des
+  totaux pour qui ne le voit pas (ni de son équipe ni directeur, CF-1 ; les totaux diffèrent donc selon la personne) ★
 - **CF-3 · Compteurs globaux partagés** (documents à valider, factures bloquées, stock, SAV) : restent calculés sur toute
-  l'entreprise, sans détail de projet (limite connue, à reprendre si le propriétaire le demande) ★
+  l'entreprise, sans détail de projet (**décidée**, propriétaire, 30 nov. 2026 : défaut ; limite connue, à reprendre si le
+  propriétaire le demande) ★
