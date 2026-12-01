@@ -83,6 +83,7 @@ aucune migration de Keystone ne crée de vue `pub_`).
 
 - Exploitation : poser `PROJECT_NUMBERS_KEYS` (et donner sa clé à Vector, à Modulus) ; basculer `MODULUS_SOURCE=server` (et
   `MODULUS_URL`) une fois `modulus.pub_clients` publiée par Matrix, le lien `keystone_app` accordé et la reprise de Modulus faite.
-- Matrix : publier `keystone.pub_numeros_projets` d’après la requête de référence (demande à écrire dans le `REQUESTS.md` de Matrix
-  après « validé ») ; lien `modulus.pub_clients` → `keystone_app` (M-3 de Modulus, en cours).
+- Matrix : publier `keystone.pub_numeros_projets` d’après la requête de référence — **demande envoyée le 1er déc. 2026**
+  (« validé » du propriétaire du même jour) : entrée OUVERTE du `REQUESTS.md` de Matrix, https://github.com/Yhumiii27/Matrix/pull/115 ;
+  lien `modulus.pub_clients` → `keystone_app` (M-3 de Modulus, en cours).
 - Vector (et Modulus selon DMO-1) : appeler `POST /api/v1/project-numbers` à la création d’une demande de pièce de rechange.
