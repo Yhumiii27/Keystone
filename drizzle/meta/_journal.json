@@ -617,6 +617,13 @@
       "when": 1796051492537,
       "tag": "0087_k4_dk3_modulus_clients_project_numbers",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796142745931,
+      "tag": "0088_codex_index_fingerprints",
+      "breakpoints": true
     }
   ]
 }

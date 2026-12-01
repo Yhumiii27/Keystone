@@ -322,6 +322,10 @@ const VARS = {
     .optional(),
   // Codex connector (R-124; read by src/server/integrations/codex/config.ts) and IT's connectors file (R-020).
   CODEX_API_URL: httpUrl.optional(),
+  // Deposit of Keystone's generated documents in Codex (POST /api/documents; Codex refuses a token or secret under 32 characters).
+  CODEX_DOCUMENTS_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
+  CODEX_DOCUMENTS_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+  CODEX_DEPARTMENT: z.string().regex(/^[A-Za-z]{3}$/, 'must be a 3-letter Codex department code').optional(),
   KEYSTONE_CONNECTORS_FILE: z.string().optional(),
   // Schema declaration to Matrix, the data catalogue (read by src/server/integrations/matrix at each database open).
   MATRIX_URL: httpUrl.optional(),

@@ -22,6 +22,7 @@ import { getDb, setDb } from '@/server/db/client';
 import { openDatabase } from '@/server/db/open';
 import { codexDocumentOutbox } from '@/server/db/schema';
 import { closeCodexEntries, openCodexEntries } from '@/server/integrations/codex/outbox';
+import { dropCodexViews, putCodexDocuments, resetCodexViews } from '@/test/codex-views';
 import { getDocumentRecord } from '@/server/dal/documents';
 import { listAudit } from '@/server/dal/notifications';
 import { makeT } from '@/i18n/translate';
@@ -84,41 +85,35 @@ describe('Codex document decisions from My approvals (R-124)', () => {
     expect(await decideDocumentFromInboxAction({ number: 'RPT-HLT-014', step: 2, decision: 'approved' })).toEqual({ ok: false, error: 'This decision is not waiting for you any more' });
   });
 
-  it('HTTP connector: a failed delivery stays in the outbox; the next sync delivers it and Codex’s answer becomes the index state', async () => {
+  it('HTTP connector (audit of 1 Dec 2026): the decision is not sent — Codex has no endpoint for it —; it stays pending until Codex’s views reflect it', async () => {
     as('Marie Lefebvre', 'M. Lefebvre', 'director');
     // L9-X3: the demo's three shipping-document deposits wait in the outbox too; closed here so the sync follows RPT-HLT-014 alone.
     await closeCodexEntries(await getDb(), (await openCodexEntries(await getDb())).filter((e) => e.kind === 'deposit').map((e) => e.id));
     vi.stubEnv('CODEX_API_URL', 'http://codex.test/');
-    const calls: { url: string; method: string; body: unknown }[] = [];
-    let up = false;
+    const calls: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : null });
-      if (!up) return new Response('down', { status: 503 });
-      if (init?.method === 'POST') return Response.json({ id: 'CDX-APR-1' });
-      // Codex applied the rejection: the record went back to Draft.
-      return Response.json([{ number: 'RPT-HLT-014', revision: 'A', status: 'draft', approvals: [{ step: 1, signedOn: null }, { step: 2, signedOn: null }] }, { bogus: true }]);
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      return new Response('not expected', { status: 500 });
     }));
+    // Codex's views cannot be read: « Codex unavailable », the index was not read, the decision stays pending.
+    await dropCodexViews(await getDb());
     let r = await syncCodexAction('HLT-026');
-    // R-033: Codex unreachable — the index was not read, so the toast never says "index up to date" (Delivery 7 did).
     expect(r).toEqual({ error: 'Codex sync · index not read · 0 sent · 1 pending · 0 refreshed' });
-    expect((await entries('RPT-HLT-014'))[0]).toMatchObject({ syncStatus: 'failed', attempts: 1, lastError: 'Codex POST /api/documents/RPT-HLT-014/approvals → 503' });
-    expect((await getDocumentRecord('RPT-HLT-014'))!.circuitNote).toBe('Rejected · Sync with Codex failed');
-    up = true;
-    calls.length = 0;
+    expect((await entries('RPT-HLT-014'))[0]).toMatchObject({ syncStatus: 'pending', attempts: 0 });
+    // Codex shows the rejection (decided in Codex): the record went back to Draft, the entry is closed by the read.
+    await resetCodexViews(await getDb());
+    await putCodexDocuments(await getDb(), [{ rec: {
+      id: 'RPT-HLT-014', number: 'RPT-HLT-014', type: 'RPT', project: 'HLT-026', title: (await getDocumentRecord('RPT-HLT-014'))!.title, status: 'draft', author: 'G. Comte',
+      revision: { letter: 'A', issuedOn: '2026-09-20' }, approvals: [{ step: 0, signedOn: '2026-09-20' }, { step: 1, signedOn: null }, { step: 2, signedOn: null }],
+    }, changed: '2026-09-25' }]);
     r = await syncCodexAction('HLT-026');
-    // R-033: the outbox is delivered, the records concerned refreshed, then Codex's index read (the stub's records are not
-    // index records: skipped and logged); the count is Keystone's index (42 records), not the mock's 412.
-    // L9-X3: 45 = 42 + the demo's three shipping documents.
-    expect(r).toEqual({ ok: true, toast: 'Codex sync · index up to date · 45 records · 1 sent · 0 pending · 1 refreshed' });
-    expect(calls.map((c) => [c.method, c.url])).toEqual([
-      ['POST', 'http://codex.test/api/documents/RPT-HLT-014/approvals'], ['GET', 'http://codex.test/api/documents/state?numbers=RPT-HLT-014'],
-      ['GET', 'http://codex.test/api/documents'],
-    ]);
-    expect(calls[0].body).toMatchObject({ revision: 'A', step: 1, role: 'quality_manager', decision: 'rejected', comment: 'Missing the torque table', actor: { name: 'Gabriel Comte', role: 'quality' } });
+    // The count is Keystone's index (42 records + the demo's three shipping documents, L9-X3).
+    expect(r).toEqual({ ok: true, toast: 'Codex sync · index up to date · 45 records · 0 sent · 0 pending · 1 refreshed' });
+    expect(calls).toEqual([]);
     const [e] = await entries('RPT-HLT-014');
-    expect([e.syncStatus, e.codexRef, e.closedAt instanceof Date]).toEqual(['sent', 'CDX-APR-1', true]);
+    expect([e.syncStatus, e.closedAt instanceof Date]).toEqual(['pending', true]);
     const d = (await getDocumentRecord('RPT-HLT-014'))!;
     expect([d.status, d.circuitNote, d.canApprove]).toEqual(['draft', null, false]);
-    expect((await listAudit({ limit: 1 }))[0]).toMatchObject({ who: 'Codex', object: 'RPT-HLT-014', change: 'status: Release proposed → Draft · synced from Codex' });
+    expect((await listAudit({ limit: 5 })).some((a) => a.who === 'Codex' && a.object === 'RPT-HLT-014' && a.change === 'status: Release proposed → Draft · synced from Codex')).toBe(true);
   });
 });
