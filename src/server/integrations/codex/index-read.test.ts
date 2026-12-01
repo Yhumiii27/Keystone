@@ -1,5 +1,6 @@
 // Codex connector, Keystone side (Delivery 8, R-033; I-3a, D-1a, D-2 = a, A-15 = a) on a seeded in-memory database with a
-// stub Codex over HTTP: the index read (`applyCodexIndex` — upsert of the record, its current revision and circuit; unknown
+// stand-in for Codex's views (src/test/codex-views.ts; audit of 1 Dec 2026: Codex publishes its documents there, it has no HTTP
+// read of its index): the index read (`applyCodexIndex` — upsert of the record, its current revision and circuit; unknown
 // projects and types skipped and logged, never filed as QMS), the read recorded as a real sync, the honest Codex row of
 // Activity & integrations (live with CODEX_API_URL: outbox counts, last read, "Sync now" exchanging with Codex), the hourly
 // "codex-index" job and the local deposit refused while Codex is connected. Without CODEX_API_URL nothing changes (mock).
@@ -15,6 +16,7 @@ import {
 } from '@/server/dal/documents';
 import { listAudit } from '@/server/dal/notifications';
 import { jobDefinition } from '@/server/jobs/definitions';
+import { dropCodexViews, putCodexDocuments, resetCodexViews } from '@/test/codex-views';
 import { applyCodexIndex, type CodexIndexRecord } from './mirror';
 
 const DIRECTOR = { name: 'Marie Lefebvre', role: 'director' };
@@ -28,14 +30,16 @@ const rec = (o: Partial<CodexIndexRecord> = {}): CodexIndexRecord => ({
   ...o,
 });
 
-const stubCodex = (handler: (url: string, init?: RequestInit) => Response | Promise<Response>) => {
+/** Every HTTP call made (none expected for a read: Codex's documents are read in its views). */
+const stubFetch = () => {
   const calls: string[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? 'GET'} ${url}`);
-    return handler(url, init);
+    return new Response('not expected', { status: 500 });
   }));
   return calls;
 };
+const today = () => new Date().toISOString().slice(0, 10);
 
 beforeAll(async () => {
   setDb(await openDatabase());
@@ -124,26 +128,36 @@ describe('HTTP connector: the index read, the Codex row and "Sync now"', () => {
     // Before any read of Codex: no sync line (the seeded 08:02 sync was never an exchange with Codex).
     expect(await getCodexSyncState()).toBeNull();
     expect(await nextCodexIndexSince()).toBeNull();
-    const calls = stubCodex(() => Response.json([rec({ id: 'CDX-2', number: 'RPT-HLT-098', title: 'Bolt torque report' })]));
+    const db0 = await getDb();
+    await resetCodexViews(db0);
+    // A record of another tool's context (research) is never read; only project and company documents are.
+    await putCodexDocuments(db0, [
+      { rec: rec({ id: 'CDX-2', number: 'CDX-2', title: 'Bolt torque report', service: undefined, confidentiality: undefined, recipients: undefined }), changed: '2026-10-02' },
+      { rec: rec({ id: 'CDX-R', number: 'CDX-R' }), attachment: 'research', changed: '2026-10-02' },
+    ]);
+    const calls = stubFetch();
     const first = await refreshCodexIndex('Marie Lefebvre', new Date('2026-10-02T08:00:00Z'));
     const count = (await listVaultDocuments()).length;
     expect(first).toEqual({ read: true, records: count, applied: 1, created: 1, skipped: 0 });
+    // Codex's id is the number of a record Keystone did not hold; the fields Codex does not publish take Keystone's defaults.
+    const made = (await getDocumentRecord('CDX-2'))!;
+    expect([made.project, made.status, made.service, made.confidentiality, made.codexUrl]).toEqual(['HLT-026', 'release_proposed', 'pm', 'internal', 'http://localhost:3100/documents/CDX-2']);
+    // Read again the same day, unchanged: nothing is applied again (Codex's dates are days).
     const second = await refreshCodexIndex(null, new Date('2026-10-02T09:00:00Z'));
-    expect(second).toMatchObject({ read: true, applied: 1, created: 0 });
-    expect(calls).toEqual(['GET http://codex.test/api/documents', 'GET http://codex.test/api/documents?since=2026-10-02T08%3A00%3A00.000Z']);
+    expect(second).toMatchObject({ read: true, applied: 0, created: 0 });
+    expect(calls).toEqual([]);
     expect(await getCodexSyncState()).toEqual({ time: '11:00', syncedAt: '2026-10-02T09:00:00.000Z', records: count });
     const db = await getDb();
     expect((await db.select().from(documentIndexSyncs).where(eq(documentIndexSyncs.source, 'codex'))).length).toBe(2);
   });
 
-  it('Codex unreachable or answering badly: the read throws and nothing is recorded', async () => {
+  it('Codex’s views unreadable: « Codex unavailable », the read throws and nothing is recorded', async () => {
     vi.stubEnv('CODEX_API_URL', 'http://codex.test');
     const before = await nextCodexIndexSince();
-    stubCodex(() => new Response('down', { status: 503 }));
-    await expect(refreshCodexIndex(null)).rejects.toThrow('Codex GET /api/documents?since=');
-    stubCodex(() => Response.json({ not: 'an array' }));
-    await expect(refreshCodexIndex(null)).rejects.toThrow('Codex: unexpected index payload');
+    await dropCodexViews(await getDb());
+    await expect(refreshCodexIndex(null)).rejects.toThrow(/^Codex unavailable — codex\.pub_documents could not be read/);
     expect(await nextCodexIndexSince()).toEqual(before);
+    await resetCodexViews(await getDb());
   });
 
   it('Activity & integrations: the Codex row is live (last read, outbox counts); "Sync now" delivers then reads; a failure marks the row', async () => {
@@ -155,19 +169,19 @@ describe('HTTP connector: the index read, the Codex row and "Sync now"', () => {
     codex = (await listAdminConnectors()).find((c) => c.name === 'Codex')!;
     expect([codex.mode, codex.link, codex.state, codex.canSync, codex.pending, codex.failed]).toEqual(['http', 'live', 'ok', true, 0, 0]);
     expect(codex.lastSyncAt).toBe('2026-10-02T09:00:00.000Z');
-    const calls = stubCodex(() => Response.json([]));
+    const calls = stubFetch();
     const r = await syncAdminConnector('Codex', DIRECTOR);
     expect(r).toEqual({ ok: true, volume: '0 sent · 0 pending · 0 refreshed', error: null, simulated: false });
-    expect(calls).toEqual([expect.stringMatching(/^GET http:\/\/codex\.test\/api\/documents\?since=/)]);
+    expect(calls).toEqual([]);
     codex = (await listAdminConnectors()).find((c) => c.name === 'Codex')!;
     expect([codex.state, new Date(codex.lastSyncAt!).getTime() > Date.parse('2026-10-02T09:00:00Z')]).toEqual(['ok', true]);
     // Codex down: the run fails, the row needs attention (warning) until a run succeeds.
-    stubCodex(() => new Response('down', { status: 503 }));
+    await dropCodexViews(await getDb());
     const failed = await syncAdminConnector('Codex', DIRECTOR);
-    expect([failed.ok, failed.simulated, failed.error]).toEqual([false, false, expect.stringContaining('503')]);
+    expect([failed.ok, failed.simulated, failed.error]).toEqual([false, false, expect.stringContaining('Codex unavailable')]);
     codex = (await listAdminConnectors()).find((c) => c.name === 'Codex')!;
     expect(codex.state).toBe('warning');
-    stubCodex(() => Response.json([]));
+    await resetCodexViews(await getDb());
     expect((await syncAdminConnector('Codex', DIRECTOR)).ok).toBe(true);
     expect((await listAdminConnectors()).find((c) => c.name === 'Codex')!.state).toBe('ok');
     // Outside the workspace: refused before anything runs (R-021, unchanged).
@@ -176,12 +190,15 @@ describe('HTTP connector: the index read, the Codex row and "Sync now"', () => {
 
   it('the hourly job reads the index with the HTTP connector', async () => {
     vi.stubEnv('CODEX_API_URL', 'http://codex.test');
-    stubCodex(() => Response.json([rec({ id: 'CDX-3', number: 'RPT-HLT-097' }), rec({ number: 'RPT-XYZ-002', project: 'XYZ-999' })]));
+    await putCodexDocuments(await getDb(), [
+      { rec: rec({ id: 'CDX-3', number: 'CDX-3' }), changed: today() }, { rec: rec({ id: 'CDX-X2', number: 'CDX-X2', project: 'XYZ-999' }), changed: today() },
+    ]);
     const out = await jobDefinition('codex-index').run();
     expect(out).toMatchObject({ counts: { applied: 1, created: 1, skipped: 1 }, warn: true });
     expect(out.summary).toMatch(/^Codex index read · 1 records applied · 1 new · 1 skipped · \d+ in the index$/);
-    stubCodex(() => new Response('down', { status: 503 }));
-    await expect(jobDefinition('codex-index').run()).rejects.toThrow(/503/);
+    await dropCodexViews(await getDb());
+    await expect(jobDefinition('codex-index').run()).rejects.toThrow(/Codex unavailable/);
+    await resetCodexViews(await getDb());
   });
 
   it('A-15: with Codex connected, the local deposit is refused (no Keystone-numbered draft Codex never receives)', async () => {

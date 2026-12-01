@@ -25,10 +25,11 @@ vi.mock('@/server/project-context', () => {
 
 import { revalidatePath } from 'next/cache';
 import { PERSONAS } from '@/config/personas';
-import { setDb } from '@/server/db/client';
+import { getDb, setDb } from '@/server/db/client';
 import { openDatabase } from '@/server/db/open';
 import { getDocumentRecord, listVaultDocuments } from '@/server/dal/documents';
 import { listAudit } from '@/server/dal/notifications';
+import { dropCodexViews, resetCodexViews } from '@/test/codex-views';
 import { depositInCodexAction, logDownloadAction, syncCodexAction } from './actions';
 import { DOWNLOAD_IN_CODEX } from './i18n';
 
@@ -73,11 +74,13 @@ describe('"Sync now" with Codex connected (R-033): the director only; the toast 
     vi.stubEnv('CODEX_API_URL', 'http://codex.test');
     const fetch = vi.fn(async () => Response.json([]));
     vi.stubGlobal('fetch', fetch);
+    await resetCodexViews(await getDb());
     const r = await syncCodexAction('HLT-026');
     if (p.role === 'director') {
-      // L9-X3: the demo's three shipping-document deposits are delivered by the first sync.
-      expect(r).toEqual({ ok: true, toast: expect.stringMatching(/^Codex sync · index up to date · \d+ records · [03] sent · 0 pending · 0 refreshed$/) });
-      expect(fetch).toHaveBeenCalled();
+      // Codex's documents are read in its views (audit of 1 Dec 2026). L9-X3: the demo's three shipping-document deposits wait
+      // (no deposit credentials nor department configured here): nothing goes over HTTP.
+      expect(r).toEqual({ ok: true, toast: expect.stringMatching(/^Codex sync · index up to date · \d+ records · 0 sent · 3 pending · 0 refreshed$/) });
+      expect(fetch).not.toHaveBeenCalled();
     } else {
       expect(r).toEqual({ error: 'Only the portfolio director synchronises the Codex index' });
       expect(fetch).not.toHaveBeenCalled();
@@ -87,8 +90,8 @@ describe('"Sync now" with Codex connected (R-033): the director only; the toast 
   it('Codex unreachable: refused toast, never "index up to date"', async () => {
     as(PERSONAS[0]);
     vi.stubEnv('CODEX_API_URL', 'http://codex.test');
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 503 })));
-    expect(await syncCodexAction('HLT-026')).toEqual({ error: 'Codex sync · index not read · 0 sent · 0 pending · 0 refreshed' });
+    await dropCodexViews(await getDb());
+    expect(await syncCodexAction('HLT-026')).toEqual({ error: 'Codex sync · index not read · 0 sent · 3 pending · 0 refreshed' });
     expect(await syncCodexAction(undefined as never)).toEqual({ error: 'Invalid request' });
   });
 });

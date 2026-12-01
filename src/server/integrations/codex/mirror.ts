@@ -16,7 +16,7 @@ import type { Tx } from '@/server/db/types';
 import { safeCodexUrl } from './links';
 import { closeCodexEntries, openCodexEntries } from './outbox';
 
-/** State of a record as Codex reports it — TODO(codex): payload to confirm with Codex's API (R-033). */
+/** State of a record as Codex publishes it (codex.pub_documents and its revisions and circuits, views.ts `codexStateOf`). */
 export interface CodexDocumentState {
   number: string;
   revision: string;
@@ -95,8 +95,8 @@ export async function applyCodexDocumentStates(tx: Tx, records: readonly CodexDo
 // ── Index read (Delivery 8, R-033; D-2 = a, A-15 = a) ──────────────────────────────────────────────────
 
 /**
- * A record of Codex's index as Keystone reads it — TODO(codex): payload of `GET /api/documents?since=…` proposed until Codex
- * publishes its API (R-033). D-2 scope: the record, its current revision and its current circuit — no earlier
+ * A record of Codex's index as Keystone reads it — mapped from Codex's views by views.ts (`codexIndexRecordsOf`; Codex has no
+ * HTTP read of its index). D-2 scope: the record, its current revision and its current circuit — no earlier
  * revision, no download log. `project` is Keystone's project code ("HLT-026") or "QMS" for a company quality document
  * (NEW-SYS-1: the project key is likely to change).
  */
@@ -109,9 +109,12 @@ export interface CodexIndexRecord {
   type: string;
   project: string;
   title: string;
-  service: DocService;
+  /** Keystone's discipline of the record; left out (views of Codex: no discipline code) = kept as it is, 'pm' for a new project
+   * record, 'quality' for a new QMS one. */
+  service?: DocService;
   status: DocumentStatus;
-  confidentiality: Confidentiality;
+  /** Keystone's audience (internal, client, supplier) — Codex does not publish it: left out = kept, 'internal' for a new record. */
+  confidentiality?: Confidentiality;
   /** Author as Codex names them ("P. Noguès"). */
   author: string;
   tags?: string[];
@@ -133,7 +136,7 @@ const DOC_NUMBER = /^[A-Z0-9]+(?:-[A-Z0-9]+){1,4}$/;
 export function isCodexIndexRecord(v: unknown): v is CodexIndexRecord {
   const r = v as CodexIndexRecord;
   return !!r && typeof r === 'object' && isText(r.id, 200) && typeof r.number === 'string' && DOC_NUMBER.test(r.number) && isText(r.type, 20)
-    && isText(r.project, 40) && isText(r.title, 500) && docService.isCode(r.service) && documentStatus.isCode(r.status) && confidentiality.isCode(r.confidentiality)
+    && isText(r.project, 40) && isText(r.title, 500) && (r.service == null || docService.isCode(r.service)) && documentStatus.isCode(r.status) && (r.confidentiality == null || confidentiality.isCode(r.confidentiality))
     && isText(r.author, 200) && (r.url == null || typeof r.url === 'string')
     && (r.tags == null || (Array.isArray(r.tags) && r.tags.length <= 50 && r.tags.every((x) => isText(x, 200))))
     && (r.recipients == null || (Array.isArray(r.recipients) && r.recipients.length <= 20 && r.recipients.every((x) => isText(x, 40))))
@@ -215,12 +218,15 @@ export async function applyCodexIndex(tx: Tx, records: readonly unknown[], at = 
       projectId = p.id;
     }
     const author = await findPerson(tx, rec.author);
-    const fields = {
-      typeCode: rec.type, title: rec.title.trim(), projectId, service: rec.service, currentRevision: rec.revision.letter, issuedOn: rec.revision.issuedOn,
-      authorPersonId: author?.id ?? null, authorName: rec.author.trim(), confidentiality: rec.confidentiality, tags: (rec.tags ?? []).map((x) => x.trim()),
-      recipients: (rec.recipients ?? []).map((x) => x.trim()) as DocRecipient[], codexId: rec.id, codexUrl: safeCodexUrl(rec.url), updatedAt: at,
-    };
     const [existing] = await tx.select().from(documents).where(eq(documents.number, rec.number)).for('update');
+    // Fields Codex does not give stay Keystone's (audit of 1 Dec 2026: the views of Codex carry no audience nor recipients).
+    const fields = {
+      typeCode: rec.type, title: rec.title.trim(), projectId, service: rec.service ?? existing?.service ?? (projectId ? 'pm' : 'quality'),
+      currentRevision: rec.revision.letter, issuedOn: rec.revision.issuedOn,
+      authorPersonId: author?.id ?? null, authorName: rec.author.trim(), confidentiality: rec.confidentiality ?? existing?.confidentiality ?? 'internal',
+      tags: (rec.tags ?? []).map((x) => x.trim()),
+      recipients: (rec.recipients ? rec.recipients.map((x) => x.trim()) : existing?.recipients ?? []) as DocRecipient[], codexId: rec.id, codexUrl: safeCodexUrl(rec.url), updatedAt: at,
+    };
     let documentId: string;
     if (existing) {
       // The status, the withdrawal and the acknowledgements follow `applyCodexDocumentStates` below.

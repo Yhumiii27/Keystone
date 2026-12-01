@@ -15,7 +15,7 @@ import type {
   DocService, DocumentStatus,
 } from '../codes';
 import { id, timestamps } from './_common';
-import { allOf, filled, oneOf } from './_checks';
+import { allOf, filled, oneOf, shaped } from './_checks';
 import { storedFiles } from './files';
 import { persons } from './organisation';
 import { projects } from './portfolio';
@@ -254,6 +254,23 @@ export const codexIndexAwaiting = pgTable('codex_index_awaiting', {
   /** Time of the read that skipped it. */
   skippedAt: timestamp('skipped_at', { withTimezone: true }).notNull(),
 });
+
+/**
+ * What the last read of Codex's views gave for each record (audit of 1 Dec 2026): Codex publishes days, not instants, so a read
+ * "since" the last one brings back every record changed that day; a record whose content is unchanged since the last read is
+ * not applied again over Keystone's own state (a local Freeze, a decision Codex has not received). Written by the index read
+ * only (src/server/integrations/codex/connector.ts `readCodexIndex`).
+ */
+export const codexIndexFingerprints = pgTable('codex_index_fingerprints', {
+  /** Keystone number of the record ("RPT-HLT-099"), or Codex's id when Keystone has none yet. */
+  number: text('number').primaryKey(),
+  /** SHA-256 (hex) of the record as read (views.ts `codexIndexRecordsOf`). */
+  fingerprint: text('fingerprint').notNull(),
+  readAt: timestamp('read_at', { withTimezone: true }).notNull(),
+}, (t) => [
+  filled('codex_index_fingerprints_number_filled', t.number),
+  shaped('codex_index_fingerprints_fingerprint_shape', t.fingerprint, '^[0-9a-f]{64}$'),
+]);
 
 /**
  * Outbox towards Codex (Delivery 7, P-7b = a, D-1b = a, P-7c = a): the circuit decisions the named approvers record in

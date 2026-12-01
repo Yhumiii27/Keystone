@@ -19,6 +19,8 @@ export interface CodexOutboxEntry extends CodexEntryLike {
   role: ApproverRole | null;
   comment: string | null;
   actorRole: string;
+  /** The person who recorded the entry (a deposit's owner in Codex, by matricule). */
+  actorPersonId: string | null;
   attempts: number;
   lastError: string | null;
   codexRef: string | null;
@@ -28,7 +30,7 @@ export interface CodexOutboxEntry extends CodexEntryLike {
 
 const entryOf = (r: typeof codexDocumentOutbox.$inferSelect): CodexOutboxEntry => ({
   id: r.id, documentId: r.documentId, documentNumber: r.documentNumber, revision: r.revision, kind: r.kind, stepPosition: r.stepPosition, role: r.role,
-  decision: r.decision, comment: r.comment, actorName: r.actorName, actorRole: r.actorRole, recordedAt: r.recordedAt.toISOString(), syncStatus: r.syncStatus,
+  decision: r.decision, comment: r.comment, actorName: r.actorName, actorRole: r.actorRole, actorPersonId: r.actorPersonId, recordedAt: r.recordedAt.toISOString(), syncStatus: r.syncStatus,
   attempts: r.attempts, lastError: r.lastError, codexRef: r.codexRef, storedFileId: r.storedFileId,
 });
 
