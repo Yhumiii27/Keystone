@@ -24,3 +24,24 @@ export const writeLogger = {
     if (isWriteStatement(query)) bumpWriteGeneration();
   },
 };
+
+// Listeners called after every committed transaction of this process (contract taches-v1: the projection of the published tasks is
+// rewritten after each write, src/server/tasks/projection.ts). A listener must not throw nor wait: it schedules its own work.
+const commitListeners = new Set<() => void>();
+
+/** Registers a listener of committed transactions; returns its removal. */
+export function onCommitted(listener: () => void): () => void {
+  commitListeners.add(listener);
+  return () => commitListeners.delete(listener);
+}
+
+/** Called by the transaction wrappers once a transaction has committed. */
+export function notifyCommitted(): void {
+  for (const l of commitListeners) {
+    try {
+      l();
+    } catch {
+      // A listener never undoes nor fails a write.
+    }
+  }
+}

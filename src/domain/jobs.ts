@@ -69,6 +69,9 @@ export type JobName =
   // progress), and the data date proposed to the PM of record (never advanced by Keystone). A reminder job: the Friday morning run
   // freezes and proposes; a run on a later day of the week catches the same Friday up, once.
   | 'friday-freeze'
+  // ── Delivery 9 · contract taches-v1 (Norma 2.4): the projection of Keystone's tasks and approvals (published_tasks, read by
+  // keystone.pub_taches) rewritten every 15 minutes — due dates move, writes of another process; also after each commit.
+  | 'tasks-projection'
   ;
 
 export interface JobSchedule {
@@ -147,6 +150,8 @@ export const JOB_SCHEDULES: readonly JobSchedule[] = [
   { name: 'notification-digest', everyMs: 24 * HOUR, leaseMs: 30 * MIN, firstDelayMs: 100_000, daily: 'reminders' },
   // ── Delivery 9 · R-060 (D9-09, D9-10): every morning at the reminders hour; only the week's Friday is frozen and proposed, once.
   { name: 'friday-freeze', everyMs: 24 * HOUR, leaseMs: 30 * MIN, firstDelayMs: 105_000, daily: 'reminders' },
+  // ── Contract taches-v1: the published tasks and approvals, every 15 minutes (Matrix reads keystone.pub_taches at that pace).
+  { name: 'tasks-projection', everyMs: 15 * MIN, leaseMs: 10 * MIN, firstDelayMs: 110_000 },
 ];
 
 export const JOB_NAMES: readonly JobName[] = JOB_SCHEDULES.map((j) => j.name);

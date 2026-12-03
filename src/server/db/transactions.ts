@@ -16,11 +16,12 @@ import { sql } from 'drizzle-orm';
 import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 import { log } from '@/server/log';
 import type { DB } from './types';
-import { bumpWriteGeneration } from './write-generation';
+import { bumpWriteGeneration, notifyCommitted } from './write-generation';
 
 /** R-017: a transaction that committed moves the write generation (its writes are visible now: src/server/cache/read-cache.ts). */
 const committed = <T,>(p: Promise<T>): Promise<T> => p.then((v) => {
   bumpWriteGeneration();
+  notifyCommitted();
   return v;
 });
 
