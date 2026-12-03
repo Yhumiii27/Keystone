@@ -126,7 +126,53 @@ export const PUBLICATION_READERS = {
   pub_projets: ['codex_app', 'cursus_app', 'vigie_app', 'matrix_app', 'arche_app', 'crucible_app', 'ingenium_app', 'vector_app', 'modulus_app'],
   pub_equipes_projets: ['ingenium_app', 'codex_app', 'crucible_app', 'vigie_app', 'arche_app', 'vector_app', 'modulus_app', 'matrix_app'],
   pub_numeros_projets: ['vector_app', 'modulus_app', 'matrix_app'],
+  // Contract taches-v1 (Norma 2.4): read by Matrix only, which unites every tool's pub_taches into matrix.pub_taches.
+  pub_taches: ['matrix_app'],
 } as const;
+
+// ── Contract taches-v1 (Norma 2.4; owner's decisions TA-1 to TA-16 of 27 Nov 2026; docs/delivery-9/notes-pub-taches.md) ───────
+// keystone.pub_taches: Keystone's open tasks and approvals (« My tasks », « My approvals ») and the tasks done within 30 days, one
+// row per recipient, from the projection published_tasks (src/server/tasks/projection.ts). Only the recipients known to Clavis
+// (`personne_id` = users.entra_object_id, set at their first sign-in) are published. Phase 1: no decision from another tool
+// (`decision_a_distance` false: the deep link opens Keystone). A confidential project's rows are `sensible` (ING-29).
+
+/** Columns of pub_taches, in the contract's order (taches-v1 § 2). */
+export const PUB_TACHES_COLUMNS = [
+  'outil', 'tache_id', 'nature', 'type', 'type_libelle', 'type_libelle_en', 'objet_ref', 'titre', 'personne_id', 'pour_le_compte_de', 'etat', 'resultat',
+  'echeance', 'priorite', 'actions', 'decision_a_distance', 'sensible', 'projet', 'site', 'filiale', 'lien', 'version', 'cree_le', 'maj_le',
+] as const;
+
+export function pubTachesDefinition(schema = ''): string {
+  const s = schema;
+  return `SELECT 'keystone'::text       AS outil,
+       t.task_id              AS tache_id,
+       t.nature,
+       t.type,
+       t.type_label           AS type_libelle,
+       t.type_label_en        AS type_libelle_en,
+       t.object_ref           AS objet_ref,
+       t.title                AS titre,
+       t.person_id            AS personne_id,
+       t.on_behalf_of         AS pour_le_compte_de,
+       t.state                AS etat,
+       NULL::text             AS resultat,
+       t.due_on               AS echeance,
+       t.priority             AS priorite,
+       t.actions,
+       false                  AS decision_a_distance,
+       t.sensitive            AS sensible,
+       t.project_code         AS projet,
+       NULL::text             AS site,
+       c.subsidiary_code      AS filiale,
+       t.link                 AS lien,
+       t.version,
+       t.created_at           AS cree_le,
+       t.updated_at           AS maj_le
+FROM ${s}published_tasks t
+LEFT JOIN ${s}projects p ON p.code = t.project_code
+LEFT JOIN ${s}clients c  ON c.id = p.client_id
+WHERE t.person_id IS NOT NULL`;
+}
 
 // ── DI-K2 / DI-K3 (Ingenium, validated by the owner on 1 Dec 2026; docs/delivery-9/notes-di-k2-k3.md) ─────────────────────
 // Takeover views (`pub_reprise_*`): TEMPORARY, one reader (`ingenium_app`), withdrawn by Matrix once Ingenium has imported the

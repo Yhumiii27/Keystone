@@ -14,6 +14,11 @@ export async function register(): Promise<void> {
     // R-006: with KEYSTONE_JOBS=inprocess the scheduled jobs (outbox redelivery, plan-trash purge, orphan-file prune —
     // src/server/jobs) run inside this server — the way to run them with the embedded PGlite database; with PostgreSQL,
     // `npm run worker` runs them in a process of its own (both may run: leases keep a job to one runner).
+    // Contract taches-v1 (Norma 2.4): the published tasks and approvals rewritten after each committed write of this server.
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      const { enablePublishedTasksOnCommit } = await import('./server/tasks/projection');
+      enablePublishedTasksOnCommit();
+    }
     const { jobsInProcess } = await import('./server/jobs/cli');
     if (jobsInProcess(process.env)) {
       const { startInProcessJobs } = await import('./server/jobs/in-process');

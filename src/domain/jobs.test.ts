@@ -40,6 +40,8 @@ describe('jobs and schedules', () => {
       ['notification-mails', 5, 15], ['indicator-alerts', 1440, 30], ['notification-digest', 1440, 30],
       // Delivery 9 (R-060, D9-09 / D9-10): the Friday freeze and the data date proposal, every morning at the reminders hour.
       ['friday-freeze', 1440, 30],
+      // Contract taches-v1 (Norma 2.4): the projection of the published tasks and approvals, every 15 minutes.
+      ['tasks-projection', 15, 10],
     ]);
     expect(JOB_SCHEDULES.filter((j) => j.daily === 'night').map((j) => j.name)).toEqual(['cursus-tasks']);
     expect(NIGHT_JOBS_AT).toBe('02:00');

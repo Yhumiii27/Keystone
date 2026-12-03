@@ -219,6 +219,11 @@ const RUNS: Record<JobName, () => Promise<JobOutcome>> = {
       warn: r.unaddressed > 0,
     };
   },
+  // ── Contract taches-v1 (Norma 2.4): Keystone's tasks and approvals rewritten into published_tasks (keystone.pub_taches).
+  'tasks-projection': async (): Promise<JobOutcome> => {
+    const r = await (await import('@/server/tasks/projection')).rebuildPublishedTasks();
+    return { summary: `Published tasks · ${r.rows} rows · ${r.published} with a Clavis id · ${r.changed} changed`, counts: r };
+  },
 };
 
 export const JOB_DEFINITIONS: readonly JobDefinition[] = JOB_SCHEDULES.map((s) => ({ ...s, run: RUNS[s.name] }));
