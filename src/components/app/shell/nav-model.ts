@@ -1,7 +1,7 @@
 // Pure navigation model of the app shell (docs/spec/01 §4, prototype logic lines 5139–5173).
 // Shared by the sidebar (client), the page header and the catch-all route (server). No React, no server-only code.
 import {
-  FIXED_ORDER, SCREENS, SCREEN_BY_ID, SECTIONS, canSee, screenHref,
+  COMMON_ENTRIES, FIXED_ORDER, SCREENS, SCREEN_BY_ID, SECTIONS, canSee, screenHref,
   type RoleKey, type ScreenDef, type ScreenId, type SectionKey,
 } from '@/config/screens';
 
@@ -104,7 +104,6 @@ export function crumbBase(id: ScreenId): string {
   }
   if (navId === 'home' || navId === 'myprojects') return 'Keystone';
   if (navId === 'mywork' || navId === 'myapprovals') return 'My work';
-  if (navId === 'docs') return 'Documents';
   return 'Keystone';
 }
 
@@ -173,8 +172,9 @@ export function buildSidebar({ role, active, badges, navOpen, subs }: SidebarInp
   const entry = (s: ScreenDef): NavEntry => ({ id: s.id, label: s.navLabel ?? s.title, badge: badges[s.id] ?? '', active: isActive(s.id) });
   const gate = (s: ScreenDef) => canSee(role, s.id);
 
-  // Fixed entries: navHome + navWork + navDocs (the client's "My project" entry went with the Client role, D9-06).
-  const fixed = FIXED_ORDER.map((id) => SCREEN_BY_ID[id]).filter(gate).map(entry);
+  // The common block (Norma 2.4, COQUE.md § 2 bis): Home, My tasks, My approvals for every role, then My projects and My
+  // dashboards when the role has them. « Documents · Codex » joined the Project section (§ 2 bis.1).
+  const fixed = FIXED_ORDER.map((id) => SCREEN_BY_ID[id]).filter((s) => COMMON_ENTRIES.includes(s.id) || gate(s)).map(entry);
 
   const sections: NavSectionModel[] = [];
   const searchable: SearchEntry[] = fixed.map((e) => ({ ...e, section: '' }));
@@ -225,7 +225,8 @@ export function buildSidebar({ role, active, badges, navOpen, subs }: SidebarInp
   }
 
   // "Outside my workspace" section (line 5167): the current screen, forced active, no badge.
-  if (active && isOutside(role, active)) {
+  // The common entries are always in the common block: never repeated there.
+  if (active && isOutside(role, active) && !COMMON_ENTRIES.includes(active === 'task' ? 'mywork' : active)) {
     const navId: ScreenId = active === 'task' ? 'mywork' : active;
     const def = SCREEN_BY_ID[navId];
     const inNavs = def.navLabel && (def.nav !== 'fixed' || FIXED_ORDER.includes(navId));

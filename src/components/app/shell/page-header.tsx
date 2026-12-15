@@ -54,6 +54,11 @@ export interface PageHeaderProps {
    * and the zone bar — pass the charte's `FilterBar` (one wrapping row).
    */
   toolbar?: ReactNode;
+  /**
+   * Norma 2.4 (COQUE.md § 2 bis): a view of the suite's common block (« My tasks » / « My approvals » of the whole suite), open to
+   * every role — never « outside my workspace » (it only reads, and opens each row in its own tool).
+   */
+  common?: boolean;
 }
 
 /** Screens whose default crumb extra is typed text (contract reference, payment terms). */
@@ -62,14 +67,14 @@ const DATA_CRUMB_SCREENS: ReadonlySet<ScreenId> = new Set<ScreenId>(['contract',
 const healthView = (p: Pick<ProjectRow, 'health'>) =>
   p.health ? { label: HEALTH_LABEL[p.health], cls: HEALTH_TAG[p.health] } : { label: '—', cls: 'tag tag-neutral' };
 
-export async function PageHeader({ screen, projectCode, title, crumbExtra, primary, taskId, projectParam, toolbar }: PageHeaderProps) {
+export async function PageHeader({ screen, projectCode, title, crumbExtra, primary, taskId, projectParam, toolbar, common }: PageHeaderProps) {
   const [{ t, lang }, viewer, zone, lastProject, scope, today, theme] = await Promise.all([getI18n(), getViewer(), getZone(), getLastProject(), getProjectScope(), businessToday(), getTheme()]);
   const def = SCREEN_BY_ID[screen];
   const isProject = def.scope === 'project';
   const code = projectCode ?? lastProject;
   const project = isProject ? await getProject(code) : projectParam ? await getProject(projectParam) : null;
 
-  const outside = isOutside(viewer.role, screen);
+  const outside = !common && isOutside(viewer.role, screen);
   const access = project ? scope.access(project) : null;
   // Same rule as getProjectContext().canEdit (src/server/project-context.ts): the Contract follows `canEditContract` (P-4 —
   // Finance edits it on every project), Finance reads Budget, Hours and Billing (R-044); elsewhere the team rule (R-041).

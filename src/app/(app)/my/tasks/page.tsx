@@ -21,14 +21,45 @@ import { loadNextWeeks, loggedThisWeek } from '@/server/dal/kpis';
 import { getMyWorkPerson, myWorkAccess } from '@/server/dal/mywork-data';
 import { listTasks } from '@/server/dal/tasks';
 import { getScreenAccess } from '@/server/project-context';
-import { getI18n } from '@/server/session';
+import { getI18n, getViewer } from '@/server/session';
+import { TASK_VIEWS, type CalendarMode, type TaskView } from '@norma/charte/ds/task-rules';
+import { Callout } from '@/components/app/Callout';
+import { ScopeBar } from '@/features/suite-tasks/scope-bar';
+import { ownHref, scopeOf } from '@/features/suite-tasks/scope';
+import { SuiteTasksView } from '@/features/suite-tasks/views';
+import { suiteTasksOf } from '@/server/integrations/matrix/tasks';
 
 type SP = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const VIEWS: readonly WorkView[] = ['list', 'board', 'calendar'];
 
-export default async function MyWorkPage({ searchParams }: { searchParams: Promise<SP> }) {
-  const [sp, { t, lang }, access] = await Promise.all([searchParams, getI18n(), getScreenAccess('mywork')]);
+// Norma 2.4 (COQUE.md § 2 bis.4): « My tasks » opens on every task of the person in the whole suite (`?portee=suite`, the
+// default: matrix.pub_taches and Keystone's own projection, src/server/integrations/matrix/tasks.ts); « This tool »
+// (`?portee=outil`, or any of Keystone's own parameters) is Keystone's own screen below, unchanged.
+export default async function MyTasksPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const sp = await searchParams;
+  return scopeOf('tasks', sp) === 'suite' ? SuiteTasksPage({ sp }) : MyWorkPage({ sp });
+}
+
+async function SuiteTasksPage({ sp }: { sp: SP }) {
+  const [{ t }, viewer] = await Promise.all([getI18n(), getViewer()]);
+  const tasks = await suiteTasksOf(viewer);
+  const vue = first(sp.vue);
+  const view: TaskView = (TASK_VIEWS as readonly string[]).includes(vue ?? '') ? (vue as TaskView) : 'liste';
+  const mode: CalendarMode = first(sp.mode) === 'semaine' ? 'semaine' : 'mois';
+  const d = first(sp.date);
+  const date = d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : tasks.today;
+  return (
+    <>
+      <PageHeader screen="mywork" common crumbExtra="" toolbar={<ScopeBar page="tasks" scope="suite" t={t} />} />
+      {tasks.simulated && <Callout variant="compact">{t('Tasks of the other tools simulated (demonstration data set)')}</Callout>}
+      <SuiteTasksView items={tasks.rows} today={tasks.today} view={view} mode={mode} date={date} unavailable={tasks.unavailable} />
+    </>
+  );
+}
+
+async function MyWorkPage({ sp }: { sp: SP }) {
+  const [{ t, lang }, access] = await Promise.all([getI18n(), getScreenAccess('mywork')]);
   const { viewer, outside } = access;
   const work = await myWorkAccess(viewer);
   const picker = work.people.length > 0;
@@ -59,7 +90,7 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
     options = [self, ...work.people.map((p) => ({ name: p.name, jobTitle: p.jobTitle ?? 'Team member' }))].map((p) => ({
       name: p.name,
       jobTitle: t(p.jobTitle),
-      href: myWorkHref({ person: p.name === viewer.name ? null : p.name, view }),
+      href: ownHref('tasks', myWorkHref({ person: p.name === viewer.name ? null : p.name, view })),
     }));
   }
 
@@ -74,11 +105,11 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
     { value: 'list' as const, label: t('List'), icon: ListBullets },
     { value: 'board' as const, label: boardViewLabel(lang), icon: Kanban },
     { value: 'calendar' as const, label: t('Calendar'), icon: CalendarBlank },
-  ].map((o) => ({ ...o, href: myWorkHref({ person: personParam, view: o.value, week: o.value === 'calendar' ? week : null }) }));
+  ].map((o) => ({ ...o, href: ownHref('tasks', myWorkHref({ person: personParam, view: o.value, week: o.value === 'calendar' ? week : null })) }));
 
   return (
     <>
-      <PageHeader screen="mywork" crumbExtra={person.name} primary={primary} />
+      <PageHeader screen="mywork" crumbExtra={person.name} primary={primary} toolbar={<ScopeBar page="tasks" scope="outil" t={t} />} />
       <div className={s.page}>
         <div className={s.headRow}>
           <PersonChip name={person.name} initials={person.initials} sub={sub} options={options} menuTitle={t('People')} />
@@ -96,8 +127,8 @@ export default async function MyWorkPage({ searchParams }: { searchParams: Promi
           view={view}
           week={week}
           calendarHrefs={{
-            prev: myWorkHref({ person: personParam, view: 'calendar', week: week - 1 }),
-            next: myWorkHref({ person: personParam, view: 'calendar', week: week + 1 }),
+            prev: ownHref('tasks', myWorkHref({ person: personParam, view: 'calendar', week: week - 1 })),
+            next: ownHref('tasks', myWorkHref({ person: personParam, view: 'calendar', week: week + 1 })),
           }}
           canEdit={canEdit}
         />
