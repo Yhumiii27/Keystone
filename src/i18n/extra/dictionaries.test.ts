@@ -7,6 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { COQUE_FR } from '@norma/charte/ds/coque-fr';
+import { makeT } from '../translate';
 
 const DIR = path.join(process.cwd(), 'src/i18n/extra');
 const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, string>;
@@ -55,5 +57,13 @@ describe('extra dictionaries', () => {
   it('no translation is empty and every value is a string', () => {
     const bad = all.flatMap((d) => Object.entries(d.dict).filter(([, v]) => typeof v !== 'string' || !v.trim()).map(([k]) => `${d.file}: ${k}`));
     expect(bad).toEqual([]);
+  });
+
+  // Norma 3.3: the charter's shell (sidebar, drawer, behaviour of the sidebar) reads as in the other tools of the suite —
+  // Norma's French wins (I18nOverride in the app layout), and Keystone's own dictionary says the same.
+  it("translates the charter's shell strings (COQUE_FR) as Norma does", () => {
+    const t = makeT('fr');
+    const differ = Object.entries(COQUE_FR).filter(([en, fr]) => t(en) !== fr).map(([en, fr]) => `${en}: "${t(en)}" ≠ Norma "${fr}"`);
+    expect(differ).toEqual([]);
   });
 });

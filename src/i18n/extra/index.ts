@@ -105,6 +105,8 @@ import d9SAlerts from './d9-s-alerts.json';
 import d9RdRecurring from './d9-rd-recurring.json';
 import d9Confidentiality from './d9-confidentiality.json';
 import d9TroncCommun from './d9-tronc-commun.json';
+// Norma 3.3: the French of the shell (norma/charte/ds/coque-fr.ts, COQUE_FR), reported as is (dictionaries.test.ts checks it).
+import d9NormaCoque from './d9-norma-coque.json';
 import d9CeConformity from './d9-ce-conformity.json';
 
 export const EXTRA_FR: Record<string, string> = {
@@ -212,4 +214,5 @@ export const EXTRA_FR: Record<string, string> = {
   ...d9Noclient,
   ...d9Confidentiality,
   ...d9TroncCommun,
+  ...d9NormaCoque,
 };

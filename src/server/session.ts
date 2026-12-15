@@ -9,6 +9,7 @@ import { DEFAULT_PROJECT } from '@/config/screens';
 import { resolveCurrentProject } from '@/server/dal/current-project';
 import { currentDelegation } from '@/server/delegation-scope';
 import { DEFAULT_LANG, makeT, type Lang, type T } from '@/i18n/translate';
+import { navPrefFromCookies, type NavPref } from '@norma/charte/ds/nav-mode';
 import { themeFromCookies, type Theme } from '@norma/charte/ds/theme';
 
 /** Cookie names for user preferences (stand-in until real users/preferences exist in the DB). */
@@ -60,6 +61,16 @@ export const getLang = cache(async (): Promise<Lang> => {
 export const getTheme = cache(async (): Promise<Theme> => {
   const jar = await cookies();
   return themeFromCookies((name) => jar.get(name)?.value);
+});
+
+/**
+ * Sidebar behaviour (Norma 3.3, norma/charte/COQUE.md § 2 ter): the suite's `atrium-nav` cookie (rail expanding on hover by
+ * default, always expanded, always collapsed; delay before expanding), read at render and passed to AppShell so that the
+ * first paint already has the person's layout (no jump at hydration).
+ */
+export const getNavPref = cache(async (): Promise<NavPref> => {
+  const jar = await cookies();
+  return navPrefFromCookies((name) => jar.get(name)?.value);
 });
 
 /** `{ lang, t }` for Server Components. */
