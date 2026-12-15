@@ -25,7 +25,7 @@ describe('crumbBase (crumbOf)', () => {
     expect(crumbBase('eng-elec')).toBe('Project · Project engineering');
     expect(crumbBase('overview')).toBe('Portfolio');
     expect(crumbBase('task')).toBe('My work');
-    expect(crumbBase('docs')).toBe('Documents');
+    expect(crumbBase('docs')).toBe('Project');
   });
 });
 
@@ -34,7 +34,13 @@ describe('buildSidebar (docs/spec/01 §4.3–4.6)', () => {
 
   it('defaults: Project open with Steering group open, other sections closed with counts/badges', () => {
     const m = buildSidebar({ ...base, role: 'director', active: 'home' });
-    expect(m.fixed.map((e) => e.id)).toEqual(['home', 'myprojects', 'mywork', 'myapprovals', 'dashboards', 'docs']); // R-203: My dashboards (internal roles)
+    // Norma 2.4 (COQUE.md § 2 bis): the common block — Home, My tasks, My approvals, then My projects and My dashboards (R-203);
+    // « Documents · Codex » joined the Project section (§ 2 bis.1).
+    expect(m.fixed.map((e) => e.id)).toEqual(['home', 'mywork', 'myapprovals', 'myprojects', 'dashboards']);
+    expect(m.sections.find((s) => s.key === 'project')!.rows[0]).toMatchObject({ kind: 'item', entry: { id: 'docs' } });
+    // The three common entries for every role, even outside its workspace (the page keeps the role's rights).
+    expect(buildSidebar({ ...base, role: 'member', active: 'home' }).fixed.map((e) => e.id)).toEqual(['home', 'mywork', 'myapprovals', 'myprojects', 'dashboards']);
+    expect(buildSidebar({ ...base, role: 'pm', active: 'home' }).fixed.map((e) => e.id).slice(0, 3)).toEqual(['home', 'mywork', 'myapprovals']);
     const project = m.sections.find((s) => s.key === 'project')!;
     expect(project.open).toBe(true);
     const groups = project.rows.filter((r) => r.kind === 'group');
@@ -48,7 +54,7 @@ describe('buildSidebar (docs/spec/01 §4.3–4.6)', () => {
       ['Project review', false, '', '2'],
     ]);
     const items = project.rows.filter((r) => r.kind === 'item').map((r) => (r.kind === 'item' ? r.entry.id : ''));
-    expect(items).toEqual(['plan', 'schedule', 'budget', 'hours', 'contingency', 'presources']);
+    expect(items).toEqual(['docs', 'plan', 'schedule', 'budget', 'hours', 'contingency', 'presources']);
     const portfolio = m.sections.find((s) => s.key === 'portfolio')!;
     expect([portfolio.open, portfolio.count, portfolio.badge]).toEqual([false, '6', '']);
     expect(m.sections.find((s) => s.key === 'tech')!.badge).toBe('1');
@@ -81,8 +87,10 @@ describe('buildSidebar (docs/spec/01 §4.3–4.6)', () => {
     const m = buildSidebar({ ...base, role: 'member', active: 'budget' });
     expect(m.sections[0].key).toBe('outside');
     expect(m.sections[0].rows).toEqual([{ kind: 'item', entry: { id: 'budget', label: 'Budget & cost', badge: '', active: true } }]);
+    // Norma 2.4: My tasks (and a task sheet) is a common entry — highlighted in the common block, never repeated outside.
     const t = buildSidebar({ ...base, role: 'pm', active: 'task' });
-    expect(t.sections[0].rows[0]).toMatchObject({ entry: { id: 'mywork', label: 'My tasks' } });
+    expect(t.sections[0].key).not.toBe('outside');
+    expect(t.fixed.find((e) => e.id === 'mywork')).toMatchObject({ active: true });
   });
 
   it('page search (Norma 2.0 PageSearch): translated labels and sections, accessible pages only', () => {

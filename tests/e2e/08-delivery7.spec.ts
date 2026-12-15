@@ -82,7 +82,7 @@ test('contingency: a draw-down linked to a change request waits for the director
   await expect(toast(page)).toContainText('Awaiting the director’s validation');
 
   await viewAs(context, 'director');
-  await page.goto('/my/approvals');
+  await page.goto('/my/approvals?portee=outil'); // Norma 2.4: Keystone's own queue (the suite's is the default)
   const row = page.locator('main').getByText(reason).locator('xpath=ancestor::*[.//button[starts-with(@aria-label, "Approve")]][1]');
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: /^Approve / }).click();

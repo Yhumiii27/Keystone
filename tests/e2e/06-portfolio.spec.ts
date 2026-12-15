@@ -86,7 +86,7 @@ test('forced stage changes: one approved (kept), one rejected (reverted) from My
   const kept = await force('WSA-044');
   const reverted = await force('RCF-019');
 
-  await page.goto('/my/approvals');
+  await page.goto('/my/approvals?portee=outil'); // Norma 2.4: Keystone's own queue (the suite's is the default)
   await page.getByRole('button', { name: /^Approve WSA-044/ }).click();
   await expect(toast(page)).toContainText('WSA-044 · Stage change approved');
   await page.getByRole('button', { name: /^Reject RCF-019/ }).click();

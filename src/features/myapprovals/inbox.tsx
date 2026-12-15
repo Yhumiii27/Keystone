@@ -13,7 +13,8 @@ import { inboxT } from './i18n';
 import s from './myapprovals.module.css';
 import { dataText, fieldsText } from '@/i18n/data-text';
 
-const filterHref = (kind: string | null) => screenHref('myapprovals') + (kind ? `?filter=${kind}` : '');
+// Norma 2.4: « My approvals » opens on the whole suite; Keystone's own queue is `?portee=outil` (a `?filter=` implies it).
+const filterHref = (kind: string | null) => screenHref('myapprovals') + (kind ? `?filter=${kind}` : '?portee=outil');
 
 export interface MyApprovalsBodyProps {
   view: InboxView;

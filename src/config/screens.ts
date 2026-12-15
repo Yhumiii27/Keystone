@@ -51,7 +51,6 @@ export const SCREENS: ScreenDef[] = [
   S({ id: 'myapprovals', title: 'My approvals', navLabel: 'My approvals', nav: 'fixed', scope: 'global', slug: 'my/approvals', built: true }),
   // R-203 (K-203, owner 1 Nov 2026): each user's own dashboards, composed from Keystone's existing indicators and lists.
   S({ id: 'dashboards', title: 'My dashboards', navLabel: 'My dashboards', nav: 'fixed', scope: 'global', slug: 'my/dashboards', built: true }),
-  S({ id: 'docs', title: 'Documents — Codex index', navLabel: 'Documents · Codex', nav: 'fixed', scope: 'project', slug: 'documents', built: true }),
   // Portfolio
   S({ id: 'overview', title: 'Portfolio overview', navLabel: 'Overview', nav: 'portfolio', scope: 'zone', slug: 'portfolio/overview', built: true }),
   S({ id: 'projects', title: 'Projects', navLabel: 'Projects', nav: 'portfolio', scope: 'zone', slug: 'portfolio/projects', built: true }),
@@ -59,6 +58,9 @@ export const SCREENS: ScreenDef[] = [
   S({ id: 'worldmap', title: 'Projects map', navLabel: 'Projects map', nav: 'portfolio', scope: 'zone', slug: 'portfolio/map', built: true }),
   S({ id: 'portfolio', title: 'Portfolio — prioritisation & capacity', navLabel: 'Prioritisation', nav: 'portfolio', scope: 'zone', slug: 'portfolio/prioritisation', built: true }),
   S({ id: 'cash', title: 'Cash flow & billing — next 6 months', navLabel: 'Cash flow', nav: 'portfolio', scope: 'zone', slug: 'portfolio/cash', built: true }),
+  // Project › Documents (Norma 2.4, COQUE.md § 2 bis.1: the former fixed entry « Documents · Codex » joins the Project section — the
+  // common block holds Home, My tasks, My approvals, My projects and My dashboards only).
+  S({ id: 'docs', title: 'Documents — Codex index', navLabel: 'Documents · Codex', nav: 'project', scope: 'project', slug: 'documents', built: true }),
   // Project › Contract
   S({ id: 'contract', title: 'Contract', navLabel: 'Contract', nav: 'project', group: 'Contract', scope: 'project', slug: 'contract', built: true }),
   S({ id: 'billing', title: 'Billing & payments', navLabel: 'Billing', nav: 'project', group: 'Contract', scope: 'project', slug: 'billing', built: true }),
@@ -138,8 +140,13 @@ export const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: 'admin', label: 'Administration' },
 ];
 
-/** Fixed entries order (docs/spec/01 §4.3; the client portal entry was removed, D9-06). */
-export const FIXED_ORDER: ScreenId[] = ['home', 'myprojects', 'mywork', 'myapprovals', 'dashboards', 'docs'];
+/**
+ * The common block of the sidebar (Norma 2.4, COQUE.md § 2 bis): Home, My tasks, My approvals — always shown, whatever the role —
+ * then Keystone's two business entries, My projects and My dashboards (shown when the role has them). Order of Norma's `baseNav`.
+ */
+export const FIXED_ORDER: ScreenId[] = ['home', 'mywork', 'myapprovals', 'myprojects', 'dashboards'];
+/** The three common entries of the suite: shown to every role (the page itself keeps the role's rights). */
+export const COMMON_ENTRIES: readonly ScreenId[] = ['home', 'mywork', 'myapprovals'];
 
 /** Default project (prototype `state.project`). */
 export const DEFAULT_PROJECT = 'HLT-026';

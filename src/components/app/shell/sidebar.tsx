@@ -7,8 +7,9 @@
 // Tablet layout (R-146, X-4): up to 1024 px the sidebar is the charte's drawer, opened by the top bar's menu button
 // (topbar.tsx), closed by its close button, the backdrop, Escape or a followed entry; the page behind is inert.
 import { CaretDown, CaretRight, CaretUpDown, Eye } from '@phosphor-icons/react/dist/ssr';
+import { BaseNav } from '@norma/charte/ds/BaseNav';
 import { ToolLogo } from '@norma/charte/ds/ToolLogo';
-import { NavEntry as NavLink, NavList, NavSection, NavSections, PageSearch, Sidebar as CoqueSidebar, type PageHit } from '@norma/charte/ds/Sidebar';
+import { NavEntry as NavLink, NavSection, NavSections, PageSearch, Sidebar as CoqueSidebar, type PageHit } from '@norma/charte/ds/Sidebar';
 import { usePathname } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { cx } from '@/components/ds/cx';
@@ -43,7 +44,12 @@ export interface SidebarProps {
   projects: { code: string; label: string }[];
   globalBadges: Badges;
   projectBadges: Record<string, Badges>;
+  /** Badges of the common block (Norma 2.4, `baseCounts`): open tasks and approvals of the viewer in the whole suite. */
+  baseCounts?: { tasks: number; approvals: number };
 }
+
+/** Keystone's screens of the common block → the ids of Norma's `baseNav` (COQUE.md § 2 bis). */
+const BASE_ID: Partial<Record<ScreenId, string>> = { home: 'home', mywork: 'tasks', task: 'tasks', myapprovals: 'approvals', myprojects: 'myprojects', dashboards: 'dashboards' };
 
 /**
  * Persists the open/closed map like the prototype's localStorage key, in the cookie read by getNavOpen(). Written
@@ -53,7 +59,7 @@ function persistNavOpen(map: Record<string, boolean>) {
   document.cookie = `${COOKIE_NAV}=${encodeURIComponent(JSON.stringify(map))}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
 }
 
-export function Sidebar({ role, personas, account, navOpen: initialOpen, zoneLabel, projects, globalBadges, projectBadges }: SidebarProps) {
+export function Sidebar({ role, personas, account, navOpen: initialOpen, zoneLabel, projects, globalBadges, projectBadges, baseCounts }: SidebarProps) {
   const { t } = useI18n();
   const pathname = usePathname();
   const { project: code } = useShell();
@@ -163,7 +169,13 @@ export function Sidebar({ role, personas, account, navOpen: initialOpen, zoneLab
   return (
     <CoqueSidebar name={t('Keystone')} logo={<ToolLogo code="keystone" />} footer={account ? <AccountMenu account={account} /> : <ViewAs role={role} personas={personas} />}>
       <PageSearch pages={pages}>
-        <NavList>{model.fixed.map((n) => entry(n, false))}</NavList>
+        {/* Norma 2.4 (COQUE.md § 2 bis): the common block — Home, My tasks, My approvals, then My projects and My dashboards. */}
+        <BaseNav
+          tool="keystone"
+          active={active ? BASE_ID[active] ?? null : null}
+          counts={baseCounts}
+          hidden={(['myprojects', 'dashboards'] as const).filter((id) => !model.fixed.some((n) => n.id === id))}
+        />
         <NavSections>{model.sections.map(section)}</NavSections>
       </PageSearch>
     </CoqueSidebar>

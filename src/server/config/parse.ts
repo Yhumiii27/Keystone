@@ -81,6 +81,14 @@ export type MatrixSource = (typeof MATRIX_SOURCES)[number];
  */
 export const MODULUS_SOURCES = ['server', 'simulation', 'off'] as const;
 export type ModulusSource = (typeof MODULUS_SOURCES)[number];
+/**
+ * Norma 2.4 (COQUE.md § 2 bis, contract taches-v1 § 4): where « My tasks » / « My approvals » read the tasks of the whole suite
+ * (KEYSTONE_SUITE_TASKS). `views` = matrix.pub_taches and matrix.pub_taches_sources on the shared server (Matrix link
+ * keystone_app → matrix.pub_taches, lecture), `simulation` = fictitious rows of the other tools (default on a demo database),
+ * `off` = Keystone's own rows only (default otherwise).
+ */
+export const SUITE_TASKS_MODES = ['off', 'simulation', 'views'] as const;
+export type SuiteTasksMode = (typeof SUITE_TASKS_MODES)[number];
 /** Modulus's local address on the owner's Mac (Norma registry: port 3800). */
 export const DEFAULT_MODULUS_URL = 'http://localhost:3800';
 /** Arche's local address on the owner's Mac (Arche CLAUDE.md: port 3400). */
@@ -166,6 +174,8 @@ export interface KeystoneConfig {
    * clients), `url` = its web app (deep links `<url>/customers/<code>`).
    */
   modulus: { source: ModulusSource; url: string };
+  /** Norma 2.4: tasks and approvals of the whole suite (KEYSTONE_SUITE_TASKS; default `simulation` on a demo database, else `off`). */
+  suiteTasks: { mode: SuiteTasksMode };
   /**
    * DK-3: the keys of the tools allowed to reserve a number of the project chrono (PROJECT_NUMBERS_KEYS, `vector=<key>,…`);
    * empty = POST /api/v1/project-numbers refuses every call.
@@ -351,6 +361,12 @@ const VARS = {
     .pipe(z.enum(MODULUS_SOURCES, { message: 'must be "server", "simulation" or "off"' }))
     .optional(),
   MODULUS_URL: httpUrl.optional(),
+  // Norma 2.4: where the tasks and approvals of the whole suite are read (matrix.pub_taches).
+  KEYSTONE_SUITE_TASKS: z
+    .string()
+    .transform((v) => v.toLowerCase())
+    .pipe(z.enum(SUITE_TASKS_MODES, { message: 'must be "off", "simulation" or "views"' }))
+    .optional(),
   // DK-3: the keys of the tools that reserve a number of the project chrono (`vector=<key>,modulus=<key>`).
   PROJECT_NUMBERS_KEYS: z
     .string()
@@ -575,6 +591,7 @@ export function parseConfig(env: Record<string, string | undefined>, opts: { cwd
       arche: { url: v.ARCHE_URL ?? DEFAULT_ARCHE_URL, source: archeSource },
       matrix: { source: matrixSource },
       modulus: { source: modulusSource, url: v.MODULUS_URL ?? DEFAULT_MODULUS_URL },
+      suiteTasks: { mode: v.KEYSTONE_SUITE_TASKS ?? ((v.KEYSTONE_SEED ?? 'demo') === 'demo' ? 'simulation' : 'off') },
       projectNumbers: { keys: reservationKeys?.ok ? reservationKeys.keys : {} },
       ai: { anthropicApiKeySet: !!anthropic, enabled: !!anthropic && v.KEYSTONE_AI !== 'off', model: v.KEYSTONE_AI_MODEL ?? null, fallbacks: v.KEYSTONE_AI_FALLBACKS !== 'off' },
       secrets: [...new Set(secrets)],

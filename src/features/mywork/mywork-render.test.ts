@@ -17,7 +17,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/session', async () => {
   const { makeT } = await import('@/i18n/translate');
-  return { getI18n: async () => ({ lang: state.lang, t: makeT(state.lang) }) };
+  const { PERSONA_BY_ROLE } = await import('@/config/personas');
+  return { getI18n: async () => ({ lang: state.lang, t: makeT(state.lang) }), getViewer: async () => PERSONA_BY_ROLE[state.role] };
 });
 vi.mock('@/server/project-context', async () => {
   const { PERSONA_BY_ROLE } = await import('@/config/personas');
@@ -48,7 +49,8 @@ import { openDatabase } from '@/server/db/open';
 const text = (markup: string) =>
   markup.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const wrap = (el: unknown) => renderToStaticMarkup(h(I18nProvider, { lang: state.lang, children: el as never }));
-const myWork = async (sp: Record<string, string> = {}) => wrap(await MyWorkPage({ searchParams: Promise.resolve(sp) }));
+// Norma 2.4: « My tasks » opens on the whole suite; Keystone's own screen is `?portee=outil`.
+const myWork = async (sp: Record<string, string> = {}) => wrap(await MyWorkPage({ searchParams: Promise.resolve({ portee: 'outil', ...sp }) }));
 const task = async (id: string) => wrap(await TaskPage({ params: Promise.resolve({ taskId: id }) }));
 const count = (s: string, sub: string) => s.split(sub).length - 1;
 
@@ -56,6 +58,17 @@ describe('My work render', () => {
   beforeAll(async () => {
     setDb(await openDatabase());
   }, 60_000);
+
+  it('Norma 2.4: without a scope, « My tasks » of the whole suite (the charter list; other tools simulated on the demo data set)', async () => {
+    state.role = 'pm';
+    state.lang = 'fr';
+    const html = wrap(await MyWorkPage({ searchParams: Promise.resolve({}) }));
+    const tx = text(html);
+    for (const s of ['Tâches des autres outils simulées (jeu de démonstration)', 'Plan d’implantation, révision B — vérification', 'Ouvrir dans Codex'])
+      expect(tx).toContain(s);
+    // Keystone's own screen (person chip, time logging) is the « This tool » scope.
+    expect(tx).not.toContain('Saisir du temps');
+  });
 
   it('director, ?person=Hélène Sauvage (FR): manager view, KPIs, groups, rows, primary to the first open task', async () => {
     state.role = 'director';

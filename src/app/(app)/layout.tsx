@@ -16,6 +16,7 @@ import { ROLE_LABEL } from '@/domain/auth';
 import { authMode } from '@/server/auth/config';
 import { businessToday } from '@/server/clock';
 import { getShellNav, zoneLabel } from '@/server/dal/shell';
+import { baseNavCounts } from '@/server/integrations/matrix/tasks';
 import { getI18n, getLastProject, getNavOpen, getTheme, getViewer, getZone } from '@/server/session';
 import { FocusKeeper } from '@/components/app/shell/focus-keeper';
 
@@ -25,7 +26,7 @@ const MAIN_ID = 'main-content';
 export default async function AppLayout({ children }: LayoutProps<'/'>) {
   const viewer = await getViewer();
   const [navOpen, lastProject, zone, nav, today, { lang }, theme] = await Promise.all([getNavOpen(), getLastProject(), getZone(), getShellNav(viewer), businessToday(), getI18n(), getTheme()]);
-  const [zoneName, bell] = await Promise.all([zoneLabel(zone), shellBell()]);
+  const [zoneName, bell, baseCounts] = await Promise.all([zoneLabel(zone), shellBell(), baseNavCounts(viewer)]);
   const codes = nav.projects.map((p) => p.code);
   const entra = authMode() === 'entra';
   return (
@@ -49,6 +50,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>) {
                 projects={nav.projects.map(({ code, label }) => ({ code, label }))}
                 globalBadges={nav.globalBadges}
                 projectBadges={nav.projectBadges}
+                baseCounts={baseCounts}
               />
             }
             topbar={
