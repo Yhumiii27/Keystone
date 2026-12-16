@@ -79,15 +79,6 @@ export const getI18n = cache(async (): Promise<{ lang: Lang; t: T }> => {
   return { lang, t: makeT(lang) };
 });
 
-/** Sidebar open/closed map (`navOpen`, persisted). Keys: section keys and 'sub:<group label>'. */
-export const getNavOpen = cache(async (): Promise<Record<string, boolean>> => {
-  try {
-    return JSON.parse((await cookies()).get(COOKIE.nav)?.value ?? '{}');
-  } catch {
-    return {};
-  }
-});
-
 /**
  * Current project of the global pages (R-011): the last project used when it still exists, else the prototype's default
  * project when the database has it (demo), else the first project of the register; null when there is no project yet.

@@ -68,13 +68,12 @@ beforeEach(() => {
 });
 
 describe('registry and navigation', () => {
-  it('a "Machine catalogue" section right after Technical reference, with one global screen', () => {
-    expect(SECTIONS.map((s) => s.key)).toEqual(['portfolio', 'project', 'tech', 'catalogue', 'stock', 'sav', 'res', 'admin']);
-    expect(SECTIONS.find((s) => s.key === 'catalogue')!.label).toBe('Machine catalogue');
-    expect(SCREEN_BY_ID.catalogue).toMatchObject({ title: 'Machine catalogue', navLabel: 'Machine catalogue', nav: 'catalogue', scope: 'global', slug: 'catalogue/machines', built: true });
+  it('Norma 3.4 (R-N08): the Machine catalogue is a page of Technical reference, after Drawings', () => {
+    expect(SECTIONS.map((s) => s.key)).toEqual(['portfolio', 'project', 'tech', 'stock', 'res', 'admin']);
+    expect(SCREEN_BY_ID.catalogue).toMatchObject({ title: 'Machine catalogue', navLabel: 'Machine catalogue', nav: 'tech', scope: 'global', slug: 'catalogue/machines', built: true });
     expect(screenHref('catalogue')).toBe('/catalogue/machines');
     expect(SCREEN_ICONS.catalogue).toBeDefined();
-    expect(crumbBase('catalogue')).toBe('Machine catalogue');
+    expect(crumbBase('catalogue')).toBe('Technical reference');
     expect(makeT('fr')('Machine catalogue')).toBe('Catalogue machines');
   });
 
@@ -85,13 +84,10 @@ describe('registry and navigation', () => {
     expect([...D5_SCREEN_ROLES.catalogue]).toEqual(['director', 'pm', 'englead', 'quality']);
     for (const r of ['finance', 'procurement', 'member', 'depthead'] as RoleKey[]) expect(ROLE_SCREENS[r], r).not.toContain('catalogue');
     for (const p of PERSONAS) {
-      const sections = buildSidebar({ role: p.role as RoleKey, active: 'home', badges: {}, navOpen: { catalogue: true }, subs: {} }).sections;
-      const sec = sections.find((s) => s.key === 'catalogue');
-      if (canSee(p.role as RoleKey, 'catalogue')) {
-        expect(sec?.rows, p.role).toEqual([{ kind: 'item', entry: { id: 'catalogue', label: 'Machine catalogue', badge: '', active: false } }]);
-        const keys = sections.map((s) => s.key);
-        if (keys.includes('tech')) expect(keys.indexOf('catalogue'), p.role).toBe(keys.indexOf('tech') + 1);
-      } else expect(sec, p.role).toBeUndefined();
+      const tech = buildSidebar({ role: p.role as RoleKey, active: 'home', badges: {} }).sections.find((s) => s.key === 'tech');
+      const ids = tech?.entries.map((e) => e.id) ?? [];
+      if (canSee(p.role as RoleKey, 'catalogue')) expect(ids.at(-1), p.role).toBe('catalogue');
+      else expect(ids, p.role).not.toContain('catalogue');
     }
   });
 });

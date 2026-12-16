@@ -1,15 +1,17 @@
 // PageHeader — the header every screen renders first (docs/spec/01 §5, §7; docs/spec/02 C-02, C-03), rendered with
 // Norma 2.0's common header (norma/charte/COQUE.md § 3). Server Component with client islands. Renders, as siblings inside
 // <main> (gap 18), in the charte's fixed order:
-//   <header> breadcrumb (+ project switcher) · <h1> title (+ health, Read-only) · global search · actions (Export as a
+//   <header> breadcrumb · <h1> title (+ project switcher, health, Read-only) · global search · actions (Export as a
 //            secondary action, the primary rightmost; the "Actions" menu beyond three) · status date · bell ·
 //            FR | EN stacked over dark | light (PrefsStack, always the last element)
+//   project tabs (project-scoped screens, Norma 3.4 ObjectTabs: the 7 groups, then the pages of the current group)
 //   outside banner (screen outside the viewer's workspace)
 //   zone bar (zone-scoped screens)
 //   the screen's toolbar (`toolbar`: views, filters — the charte's FilterBar, COQUE.md § 5)
 // Usage: return <><PageHeader screen="plan" projectCode={code} primary={<…/>} />{…screen body…}</>
 import { Eye, GlobeHemisphereEast, House, UserCircle } from '@phosphor-icons/react/dist/ssr';
 import { PageHeader as CoqueHeader } from '@norma/charte/ds/PageHeader';
+import { ObjectTabs } from '@norma/charte/ds/RailNav';
 import { StatusDate } from '@norma/charte/ds/HeaderTools';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -27,7 +29,7 @@ import { getI18n, getLastProject, getTheme, getViewer, getZone } from '@/server/
 import { shellBell } from './bell';
 import { ExportButton, GlobalSearch, ProjectSwitcher, ZoneSeg } from './header-islands';
 import { KeystonePrefs } from './prefs';
-import { PROJECT_EDITABLE, crumbBase, isOutside } from './nav-model';
+import { PROJECT_EDITABLE, crumbBase, isOutside, projectTabGroups } from './nav-model';
 import { projectOptionHaystack, projectOptionSub } from './project-options';
 import type { ProjectOptionView } from './types';
 import styles from './header.module.css';
@@ -127,22 +129,27 @@ export async function PageHeader({ screen, projectCode, title, crumbExtra, prima
   const health = project ? healthView(project) : null;
   const zoneBar = def.scope === 'zone' ? await zoneBarOf(screen, zone) : null;
 
-  const crumbs: ReactNode[] = [
-    ...(crumbText ? [crumbText] : []),
-    ...(project
-      ? [
-          <ProjectSwitcher
-            key="project"
-            current={project.code}
-            currentName={projectLabelText(project, lang)}
-            options={options}
-            scopeAvail={scope.scopeAvail}
-            mineCount={scope.mineCount}
-            param={isProject ? undefined : 'project'}
-          />,
-        ]
-      : []),
-  ];
+  const switcher = project ? (
+    <ProjectSwitcher
+      key="project"
+      current={project.code}
+      currentName={projectLabelText(project, lang)}
+      options={options}
+      scopeAvail={scope.scopeAvail}
+      mineCount={scope.mineCount}
+      param={isProject ? undefined : 'project'}
+    />
+  ) : null;
+  // Norma 3.4 (COQUE.md § 2 quater): on a project page the project switcher is right of the title; on a global screen showing
+  // one project (What-if `?project=`) it stays in the breadcrumb.
+  const crumbs: ReactNode[] = [...(crumbText ? [crumbText] : []), ...(switcher && !isProject ? [switcher] : [])];
+  // The project's pages as tabs under the header (they left the sidebar: one Project icon opens the project).
+  const tabs = isProject && project
+    ? projectTabGroups(viewer.role, screen).map((g) => ({
+        label: t(g.label),
+        pages: g.pages.map((p) => ({ href: screenHref(p.id, { code: project.code }), label: t(p.label) })),
+      }))
+    : null;
 
   return (
     <CoqueHeader
@@ -150,6 +157,7 @@ export async function PageHeader({ screen, projectCode, title, crumbExtra, prima
       title={title ?? t(defTitle ?? def.title)}
       titleAside={
         <>
+          {isProject && switcher}
           {health && <span className={health.cls}>{t(health.label)}</span>}
           {readOnly && (
             <span className={`tag tag-outline ${styles.roTag}`}>
@@ -174,6 +182,7 @@ export async function PageHeader({ screen, projectCode, title, crumbExtra, prima
       // actions): an outside screen keeps its Export (reading), its primary is already hidden (`showPrimary`).
       toolbar={
         <>
+          {tabs && <ObjectTabs label={t('Project pages')} groups={tabs} />}
           {outside && (
             <div className="coque-outside" role="note">
               <Eye size={16} className={styles.accentIcon} aria-hidden />

@@ -1,7 +1,7 @@
 // Pure navigation model of the app shell (docs/spec/01 §4, prototype logic lines 5139–5173).
 // Shared by the sidebar (client), the page header and the catch-all route (server). No React, no server-only code.
 import {
-  COMMON_ENTRIES, FIXED_ORDER, SCREENS, SCREEN_BY_ID, SECTIONS, canSee, screenHref,
+  COMMON_ENTRIES, FIXED_ORDER, PROJECT_GROUPS, SCREENS, SCREEN_BY_ID, SECTIONS, canSee, screenHref,
   type RoleKey, type ScreenDef, type ScreenId, type SectionKey,
 } from '@/config/screens';
 
@@ -107,34 +107,33 @@ export function crumbBase(id: ScreenId): string {
   return 'Keystone';
 }
 
-// ── Sidebar model ──────────────────────────────────────────────────────────
+// ── Sidebar model: the one-level bar (Norma 3.4, COQUE.md § 2 quater, R-N08) ─────────────────────────────
 
 export interface NavEntry {
   id: ScreenId;
-  /** EN label (navLabel, or the page title for a synthetic "outside" entry). */
+  /** EN label (navLabel, or the page title). */
   label: string;
-  /** True for a synthetic outside entry without a nav definition (eye icon). */
-  synthetic?: boolean;
   badge: string;
   active: boolean;
 }
 
-export type NavRow =
-  | { kind: 'item'; entry: NavEntry }
-  | { kind: 'group'; key: string; label: string; open: boolean; bright: boolean; badge: string; count: string };
-
-export interface NavSectionModel {
-  key: SectionKey | 'outside';
+export interface RailSectionModel {
+  key: Exclude<SectionKey, 'project'>;
   /** EN label. */
   label: string;
-  /** Sub line (current project / zone), EN; '' = none. */
-  sub: string;
-  open: boolean;
-  /** Header colour: neutral-300 when open or holding the active screen, else neutral-500. */
-  bright: boolean;
+  /** The current page belongs to the section. */
+  active: boolean;
+  /** Sum of the entries' badges ('!' when one is not a number), '' = none. */
   badge: string;
-  count: string;
-  rows: NavRow[];
+  entries: NavEntry[];
+}
+
+/** The Project entry of the rail: one icon opening the current project (its pages are the project page's tabs). */
+export interface RailProjectModel {
+  /** Screen the icon opens (the role's project summary, `projectHome`). */
+  home: ScreenId;
+  active: boolean;
+  badge: string;
 }
 
 export interface SearchEntry extends NavEntry {
@@ -144,8 +143,12 @@ export interface SearchEntry extends NavEntry {
 
 export interface SidebarModel {
   fixed: NavEntry[];
-  sections: NavSectionModel[];
-  /** Every accessible entry, for the page search (`navAll`, line 5170). */
+  /** Null when the role sees no project page. */
+  project: RailProjectModel | null;
+  sections: RailSectionModel[];
+  /** Rows of the bar after the common block, in order: Portfolio, the Project icon, then the other sections. */
+  rail: ({ kind: 'project' } | { kind: 'section'; section: RailSectionModel })[];
+  /** Every accessible entry, for the page search (`navAll`, line 5170) — the project's pages included. */
   searchable: SearchEntry[];
 }
 
@@ -154,90 +157,91 @@ export interface SidebarInput {
   /** Screen matched from the pathname (null = unknown page). */
   active: ScreenId | null;
   badges: Badges;
-  /** Persisted open map: section keys and 'sub:<group label>'. */
-  navOpen: Record<string, boolean>;
-  /** Sub lines: current project label, zone label. EN. */
-  subs: Partial<Record<SectionKey, string>>;
 }
 
-const sumBadges = (xs: NavEntry[]) => {
+const sumBadges = (xs: { badge: string }[]) => {
   const nums = xs.reduce((a, x) => a + (x.badge && /^\d+$/.test(x.badge) ? parseInt(x.badge, 10) : 0), 0);
   const alert = xs.some((x) => x.badge && !/^\d+$/.test(x.badge));
-  return { nums, alert };
+  return alert ? '!' : nums ? String(nums) : '';
 };
 
-/** Builds the sidebar exactly as the prototype's `navFixed` / `navSections` / `navAll`. */
-export function buildSidebar({ role, active, badges, navOpen, subs }: SidebarInput): SidebarModel {
-  const isActive = (id: ScreenId) => id === active || (active === 'task' && id === 'mywork');
+const isActiveIn = (active: ScreenId | null) => (id: ScreenId) => id === active || (active === 'task' && id === 'mywork');
+
+/** Project pages the role sees, in tab order (plus the current page when it is outside the role's workspace). */
+function projectScreens(role: RoleKey, current: ScreenId | null = null): ScreenDef[] {
+  const defs = SCREENS.filter((s) => s.nav === 'project' && (canSee(role, s.id) || s.id === current));
+  return PROJECT_GROUPS.flatMap((g) => defs.filter((s) => s.group === g));
+}
+
+/**
+ * The page the Project icon opens: the project's Plan (the default project page), else the role's first project page.
+ * Keystone has no separate summary page; the Plan was the default open group (Steering) of the former menu.
+ */
+export function projectHome(role: RoleKey): ScreenId | null {
+  if (canSee(role, 'plan')) return 'plan';
+  return projectScreens(role)[0]?.id ?? null;
+}
+
+export interface ProjectTabGroup {
+  /** EN label of the group. */
+  label: string;
+  pages: { id: ScreenId; label: string; badge: string }[];
+}
+
+/** The project's pages as tabs of the project page (Norma 3.4 ObjectTabs): the 7 groups, then the pages of each. */
+export function projectTabGroups(role: RoleKey, current: ScreenId | null, badges: Badges = {}): ProjectTabGroup[] {
+  const defs = projectScreens(role, current);
+  return PROJECT_GROUPS.map((g) => ({
+    label: g as string,
+    pages: defs.filter((s) => s.group === g).map((s) => ({ id: s.id, label: s.navLabel ?? s.title, badge: badges[s.id] ?? '' })),
+  })).filter((g) => g.pages.length);
+}
+
+/** Builds the one-level bar: the common block, the Project icon, then one section per theme (5 at most). */
+export function buildSidebar({ role, active, badges }: SidebarInput): SidebarModel {
+  const isActive = isActiveIn(active);
   const entry = (s: ScreenDef): NavEntry => ({ id: s.id, label: s.navLabel ?? s.title, badge: badges[s.id] ?? '', active: isActive(s.id) });
   const gate = (s: ScreenDef) => canSee(role, s.id);
 
   // The common block (Norma 2.4, COQUE.md § 2 bis): Home, My tasks, My approvals for every role, then My projects and My
-  // dashboards when the role has them. « Documents · Codex » joined the Project section (§ 2 bis.1).
+  // dashboards when the role has them.
   const fixed = FIXED_ORDER.map((id) => SCREEN_BY_ID[id]).filter((s) => COMMON_ENTRIES.includes(s.id) || gate(s)).map(entry);
-
-  const sections: NavSectionModel[] = [];
   const searchable: SearchEntry[] = fixed.map((e) => ({ ...e, section: '' }));
 
+  const projectDefs = projectScreens(role);
+  const home = projectHome(role);
+  const project: RailProjectModel | null = home
+    ? {
+        home,
+        active: !!active && SCREEN_BY_ID[active === 'task' ? 'mywork' : active].nav === 'project',
+        badge: sumBadges(projectDefs.map(entry)),
+      }
+    : null;
+
+  const sections: RailSectionModel[] = [];
   for (const sec of SECTIONS) {
     const defs = SCREENS.filter((s) => s.nav === sec.key && gate(s));
+    if (sec.key === 'project') {
+      for (const s of PROJECT_GROUPS.flatMap((g) => defs.filter((d) => d.group === g))) {
+        searchable.push({ ...entry(s), section: s.group === 'Project engineering' ? 'Project engineering' : sec.label });
+      }
+      continue;
+    }
     if (!defs.length) continue;
-    const items = defs.map((s) => ({ def: s, e: entry(s) }));
-    const open = navOpen[sec.key] !== undefined ? navOpen[sec.key] : sec.key === 'project';
-    const subOpen = (g: string) => (navOpen['sub:' + g] !== undefined ? navOpen['sub:' + g] : g === 'Steering');
-    const hasActive = items.some((x) => x.e.active);
-    const shown = open ? items : items.filter((x) => x.e.active);
-    const rows: NavRow[] = [];
-    for (const x of shown) {
-      const g = x.def.group;
-      if (!g) {
-        rows.push({ kind: 'item', entry: x.e });
-        continue;
-      }
-      const gi = items.filter((y) => y.def.group === g);
-      const gOpen = subOpen(g);
-      // X-8 (R-151): the group header comes before the first SHOWN item of its group, so a collapsed section that shows
-      // only its active item still names the group ("Control › Change control"); open, bright, badge and count stay
-      // computed over every item of the group.
-      if (shown.find((y) => y.def.group === g) === x) {
-        const { nums, alert } = sumBadges(gi.map((y) => y.e));
-        rows.push({
-          kind: 'group', key: g, label: g, open: gOpen,
-          bright: gOpen || gi.some((y) => y.e.active),
-          badge: !gOpen && (alert || nums) ? (alert ? '!' : String(nums)) : '',
-          count: gOpen || alert || nums ? '' : String(gi.length),
-        });
-      }
-      if (gOpen || x.e.active) rows.push({ kind: 'item', entry: x.e });
-    }
-    const { nums, alert } = sumBadges(items.map((x) => x.e));
+    const entries = defs.map(entry);
+    // A page outside the role's workspace keeps its section lit (the page header says it is outside, read-only).
+    const outsideHere = !!active && SCREEN_BY_ID[active].nav === sec.key && !entries.some((e) => e.active);
     sections.push({
-      key: sec.key, label: sec.label, sub: subs[sec.key] ?? '', open,
-      bright: hasActive || open,
-      badge: !open && (alert || nums) ? (alert ? '!' : String(nums)) : '',
-      count: open || alert || nums ? '' : String(items.length),
-      rows,
+      key: sec.key as RailSectionModel['key'],
+      label: sec.label,
+      active: entries.some((e) => e.active) || outsideHere,
+      badge: sumBadges(entries),
+      entries,
     });
-    for (const x of items) {
-      const section = sec.key === 'project' && x.def.group === 'Project engineering' ? 'Project engineering' : sec.label;
-      searchable.push({ ...x.e, section });
-    }
+    for (const e of entries) searchable.push({ ...e, section: sec.label });
   }
 
-  // "Outside my workspace" section (line 5167): the current screen, forced active, no badge.
-  // The common entries are always in the common block: never repeated there.
-  if (active && isOutside(role, active) && !COMMON_ENTRIES.includes(active === 'task' ? 'mywork' : active)) {
-    const navId: ScreenId = active === 'task' ? 'mywork' : active;
-    const def = SCREEN_BY_ID[navId];
-    const inNavs = def.navLabel && (def.nav !== 'fixed' || FIXED_ORDER.includes(navId));
-    const e: NavEntry = inNavs
-      ? { id: navId, label: def.navLabel!, badge: '', active: true }
-      : { id: navId, label: def.title, synthetic: true, badge: '', active: true };
-    sections.unshift({
-      key: 'outside', label: 'Outside my workspace', sub: '', open: true, bright: true, badge: '', count: '',
-      rows: [{ kind: 'item', entry: e }],
-    });
-  }
-
-  return { fixed, sections, searchable };
+  const rail: SidebarModel['rail'] = sections.map((section) => ({ kind: 'section' as const, section }));
+  if (project) rail.splice(sections[0]?.key === 'portfolio' ? 1 : 0, 0, { kind: 'project' });
+  return { fixed, project, sections, rail, searchable };
 }
