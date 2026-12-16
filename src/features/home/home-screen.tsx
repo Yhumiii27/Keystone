@@ -35,7 +35,7 @@ export function HomeScreen({ view, t }: { view: HomeView; t: T }) {
       </div>
       <KpiGrid min={170}>
         {view.kpis.map((k, i) => (
-          <KpiTile key={i} size="lg" label={tx(k.label)} value={tx(k.value)} sub={tx(k.sub)} color={k.lo ? LO : OK} />
+          <KpiTile key={i} size="lg" lead={i === 0} label={tx(k.label)} value={tx(k.value)} sub={tx(k.sub)} color={k.lo ? LO : OK} />
         ))}
       </KpiGrid>
       <CardGrid min={360} gap={14} align="start">

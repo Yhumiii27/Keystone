@@ -46,7 +46,7 @@
 .seg { display: flex; flex: 1 1 auto; overflow: hidden; border: 1px solid var(--color-divider); border-radius: var(--radius-md); }
 .segOpt { white-space: nowrap; font-size: 12px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px; color: var(--color-neutral-300); }
 .segOpt + .segOpt { border-left: 1px solid var(--color-divider); }
-.segOn { color: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.segOn { color: var(--color-on-accent); background: var(--color-accent); box-shadow: inset 0 0 0 1px var(--color-accent); }
 
 .section { display: flex; flex-direction: column; gap: 4px; }
 .section6 { display: flex; flex-direction: column; gap: 6px; }
