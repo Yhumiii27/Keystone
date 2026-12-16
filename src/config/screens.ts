@@ -20,7 +20,9 @@ export type ScreenId =
   | 'resources' | 'requests' | 'approvals' | 'whatif' | 'skills' | 'leave' | 'rates'
   | 'settings' | 'mtypes' | 'doctypes' | 'plumbing';
 
-export type SectionKey = 'portfolio' | 'project' | 'tech' | 'catalogue' | 'stock' | 'sav' | 'res' | 'admin';
+// Norma 3.4 (COQUE.md § 2 quater, R-N08): five sections of the one-level bar — the Machine catalogue joined Technical reference,
+// Warranty & after-sales joined Purchasing & stock; the project is one rail entry, its pages are tabs of the project page.
+export type SectionKey = 'portfolio' | 'project' | 'tech' | 'stock' | 'res' | 'admin';
 
 export interface ScreenDef {
   id: ScreenId;
@@ -30,7 +32,7 @@ export interface ScreenDef {
   navLabel?: string;
   /** 'fixed' = top entries above the sections. */
   nav?: 'fixed' | SectionKey;
-  /** Group inside the Project section. */
+  /** Group of the project's pages (ObjectTabs of the project page). */
   group?: string;
   /** project = /projects/[code]/…, shows the project switcher; zone = shows the zone bar. */
   scope: 'global' | 'project' | 'zone';
@@ -59,8 +61,8 @@ export const SCREENS: ScreenDef[] = [
   S({ id: 'portfolio', title: 'Portfolio — prioritisation & capacity', navLabel: 'Prioritisation', nav: 'portfolio', scope: 'zone', slug: 'portfolio/prioritisation', built: true }),
   S({ id: 'cash', title: 'Cash flow & billing — next 6 months', navLabel: 'Cash flow', nav: 'portfolio', scope: 'zone', slug: 'portfolio/cash', built: true }),
   // Project › Documents (Norma 2.4, COQUE.md § 2 bis.1: the former fixed entry « Documents · Codex » joins the Project section — the
-  // common block holds Home, My tasks, My approvals, My projects and My dashboards only).
-  S({ id: 'docs', title: 'Documents — Codex index', navLabel: 'Documents · Codex', nav: 'project', scope: 'project', slug: 'documents', built: true }),
+  // common block holds Home, My tasks, My approvals, My projects and My dashboards only). Norma 3.4: a tab of Team & exchanges.
+  S({ id: 'docs', title: 'Documents — Codex index', navLabel: 'Documents · Codex', nav: 'project', group: 'Team & exchanges', scope: 'project', slug: 'documents', built: true }),
   // Project › Contract
   S({ id: 'contract', title: 'Contract', navLabel: 'Contract', nav: 'project', group: 'Contract', scope: 'project', slug: 'contract', built: true }),
   S({ id: 'billing', title: 'Billing & payments', navLabel: 'Billing', nav: 'project', group: 'Contract', scope: 'project', slug: 'billing', built: true }),
@@ -89,6 +91,8 @@ export const SCREENS: ScreenDef[] = [
   S({ id: 'quality', title: 'Quality — NCR & deliverables', navLabel: 'Quality & deliverables', nav: 'project', group: 'Control', scope: 'project', slug: 'quality', built: true }),
   S({ id: 'itp', title: 'Inspection & test plan · punch list', navLabel: 'Inspections & punch list', nav: 'project', group: 'Control', scope: 'project', slug: 'itp', built: true }),
   // Project › Site & handover
+  S({ id: 'orders', title: 'Purchase orders', navLabel: 'Purchase orders', nav: 'project', group: 'Site & handover', scope: 'project', slug: 'orders', built: true }),
+  S({ id: 'deliveries', title: 'Deliveries & goods receipt', navLabel: 'Deliveries', nav: 'project', group: 'Site & handover', scope: 'project', slug: 'deliveries', built: true }),
   S({ id: 'site', title: 'Site — readiness, mobilisation & execution', navLabel: 'Site (chantier)', nav: 'project', group: 'Site & handover', scope: 'project', slug: 'site', built: true }),
   // R-158 (owner's decision 1, 25 Oct 2026): the project's shipments of its equipment to the site — a project view only.
   S({ id: 'shipments', title: 'Shipments — packing, transport & customs', navLabel: 'Shipments', nav: 'project', group: 'Site & handover', scope: 'project', slug: 'shipments', built: true }),
@@ -100,21 +104,20 @@ export const SCREENS: ScreenDef[] = [
   S({ id: 'plm', title: 'PLM — parts catalogue', navLabel: 'Parts (PLM)', nav: 'tech', scope: 'global', slug: 'reference/parts', built: true }),
   S({ id: 'eco', title: 'Engineering change orders', navLabel: 'Change orders (ECO)', nav: 'tech', scope: 'global', slug: 'reference/eco', built: true }),
   S({ id: 'drawings', title: 'Drawings — PDM vault', navLabel: 'Drawings', nav: 'tech', scope: 'global', slug: 'reference/drawings', built: true }),
-  // Machine catalogue (owner, 25 Oct 2026: Keystone owns the catalogue, AC-4 — a section of its own, only to manage it). Placed
-  // right after Technical reference: the catalogue is built on the machine types and read by the engineering roles.
-  S({ id: 'catalogue', title: 'Machine catalogue', navLabel: 'Machine catalogue', nav: 'catalogue', scope: 'global', slug: 'catalogue/machines', built: true }),
-  // Purchasing & stock
+  // Machine catalogue (owner, 25 Oct 2026: Keystone owns the catalogue, AC-4). Norma 3.4 (R-N08): in Technical reference — the
+  // catalogue is built on the machine types and read by the engineering roles.
+  S({ id: 'catalogue', title: 'Machine catalogue', navLabel: 'Machine catalogue', nav: 'tech', scope: 'global', slug: 'catalogue/machines', built: true }),
+  // Purchasing, stock & after-sales (Norma 3.4, R-N08: Purchasing & stock and Warranty & after-sales in one section; the
+  // project's Purchase orders and Deliveries are tabs of the project page, group Site & handover)
   S({ id: 'procurement', title: 'Sourcing, invoices & suppliers', navLabel: 'Sourcing & invoices', nav: 'stock', scope: 'global', slug: 'purchasing/sourcing', built: true }),
-  S({ id: 'orders', title: 'Purchase orders', navLabel: 'Purchase orders', nav: 'stock', scope: 'project', slug: 'orders', built: true }),
-  S({ id: 'deliveries', title: 'Deliveries & goods receipt', navLabel: 'Deliveries', nav: 'stock', scope: 'project', slug: 'deliveries', built: true }),
   S({ id: 'stock', title: 'Stock & storages', navLabel: 'Stock & storages', nav: 'stock', scope: 'global', slug: 'purchasing/stock', built: true }),
-  // Warranty & after-sales
-  S({ id: 'fleet', title: 'Installed base', navLabel: 'Installed base', nav: 'sav', scope: 'zone', slug: 'after-sales/fleet', built: true }),
-  S({ id: 'sav', title: 'Warranty claims & interventions', navLabel: 'Warranty claims & interventions', nav: 'sav', scope: 'zone', slug: 'after-sales/claims', built: true }),
+  S({ id: 'fleet', title: 'Installed base', navLabel: 'Installed base', nav: 'stock', scope: 'zone', slug: 'after-sales/fleet', built: true }),
+  S({ id: 'sav', title: 'Warranty claims & interventions', navLabel: 'Warranty claims & interventions', nav: 'stock', scope: 'zone', slug: 'after-sales/claims', built: true }),
   // Resources
   S({ id: 'resources', title: 'Resources', navLabel: 'Resources', nav: 'res', scope: 'global', slug: 'resources', built: true }),
   S({ id: 'requests', title: 'Resource requests', navLabel: 'Resource requests', nav: 'res', scope: 'global', slug: 'resources/requests', built: true }),
-  S({ id: 'approvals', title: 'Approvals', navLabel: 'Approvals', nav: 'res', scope: 'global', slug: 'resources/approvals', built: true }),
+  // Norma 3.4 (R-N08): « Resource validations » in the menu, not to be confused with My approvals of the common block.
+  S({ id: 'approvals', title: 'Approvals', navLabel: 'Resource validations', nav: 'res', scope: 'global', slug: 'resources/approvals', built: true }),
   S({ id: 'whatif', title: 'What-if levelling', navLabel: 'What-if levelling', nav: 'res', scope: 'global', slug: 'resources/what-if', built: true }),
   S({ id: 'skills', title: 'Skills matrix', navLabel: 'Skills matrix', nav: 'res', scope: 'global', slug: 'resources/skills', built: true }),
   S({ id: 'leave', title: 'Leave & working calendar', navLabel: 'Leave & calendar', nav: 'res', scope: 'global', slug: 'resources/leave', built: true }),
@@ -133,12 +136,13 @@ export const SECTIONS: { key: SectionKey; label: string }[] = [
   { key: 'portfolio', label: 'Portfolio' },
   { key: 'project', label: 'Project' },
   { key: 'tech', label: 'Technical reference' },
-  { key: 'catalogue', label: 'Machine catalogue' },
-  { key: 'stock', label: 'Purchasing & stock' },
-  { key: 'sav', label: 'Warranty & after-sales' },
+  { key: 'stock', label: 'Purchasing, stock & after-sales' },
   { key: 'res', label: 'Resources' },
   { key: 'admin', label: 'Administration' },
 ];
+
+/** Groups of the project's pages, in the order of the project page's tabs (Norma 3.4, ObjectTabs; EN source strings). */
+export const PROJECT_GROUPS = ['Contract', 'Steering', 'Team & exchanges', 'Project engineering', 'Control', 'Site & handover', 'Project review'] as const;
 
 /**
  * The common block of the sidebar (Norma 2.4, COQUE.md § 2 bis): Home, My tasks, My approvals — always shown, whatever the role —

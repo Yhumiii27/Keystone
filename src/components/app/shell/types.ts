@@ -1,9 +1,6 @@
 // Serializable view models passed from the server shell to its client islands (already translated).
 import type { ZoneKey } from '@/server/session';
 
-/** Sidebar open/closed map cookie (= COOKIE.nav in server/session, which is server-only). */
-export const COOKIE_NAV = 'ks-nav';
-
 export interface SearchHitView {
   kind: string;
   title: string;

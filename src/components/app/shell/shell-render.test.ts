@@ -27,7 +27,7 @@ describe('shell islands render', () => {
   it('sidebar follows the URL project and translates to FR', async () => {
     const nav = await getShellNav('pm');
     const islands = [
-      h(Sidebar, { key: 's', role: 'pm', personas: PERSONAS, navOpen: {}, zoneLabel: 'Africa', projects: nav.projects, globalBadges: nav.globalBadges, projectBadges: nav.projectBadges }),
+      h(Sidebar, { key: 's', role: 'pm', personas: PERSONAS, globalBadges: nav.globalBadges, projectBadges: nav.projectBadges }),
       h(Notifications, { key: 'n', items: [{ id: 'n1', kind: 'approval', title: 'T', sub: 'S', when: 'W', read: false, href: '/x' }], role: 'pm' }),
       h(GlobalSearch, { key: 'g' }),
       h(KeystonePrefs, { key: 'l', lang: 'fr', theme: 'dark' }),
@@ -36,17 +36,19 @@ describe('shell islands render', () => {
     ];
     const shell = h(ShellProvider, { initialProject: 'HLT-026', projectCodes: nav.projects.map((p) => p.code), children: islands });
     const html = renderToStaticMarkup(h(I18nProvider, { lang: 'fr', children: shell }));
-    expect(html).toContain('#031 · Rénovation du data center Northgate');
-    // Norma 3.3: the sidebar renders as a rail by default (atrium-nav « auto »), each entry's label also its tooltip.
-    expect(html).toMatch(/aria-current="page" title="Budget et coûts" href="\/projects\/NDC-031\/budget"/);
-    expect(html).toContain('href="/projects/NDC-031/documents"');
+    // Norma 3.4 (R-N08): one Project icon opening the URL's project (its pages are the project page's tabs), lit on Budget;
+    // the rail of Norma 3.3 (atrium-nav « auto ») gives each entry its label as tooltip.
+    expect(html).toMatch(/aria-current="page" title="Projet" href="\/projects\/NDC-031\/plan"/);
+    expect(html).not.toContain('href="/projects/NDC-031/budget"');
+    expect(html).toContain('aria-label="Sections du menu"');
+    expect(html).toContain('title="Achats, stock et SAV"');
     expect(html).toContain('Aller à une page…');
     expect(html).toContain('Romain Aubert');
   });
 
   it('tablet layout (R-146, Norma 2.0 AppShell; rail of Norma 3.3 above 1024 px): the menu button controls the sidebar drawer, closed on first render; the top bar ends with the pair', async () => {
     const nav = await getShellNav('pm');
-    const sidebar = h(Sidebar, { role: 'pm', personas: PERSONAS, navOpen: {}, zoneLabel: '', projects: nav.projects, globalBadges: nav.globalBadges, projectBadges: nav.projectBadges });
+    const sidebar = h(Sidebar, { role: 'pm', personas: PERSONAS, globalBadges: nav.globalBadges, projectBadges: nav.projectBadges });
     const topbar = h(KeystoneTopBar, { bell: h('span', { id: 'bell' }), prefs: h(KeystonePrefs, { lang: 'fr', theme: 'dark' }) });
     const app = h(AppShell, { sidebar, topbar, children: h('p', null, 'page') });
     const shell = h(ShellProvider, { initialProject: 'HLT-026', projectCodes: nav.projects.map((p) => p.code), children: app });
@@ -65,7 +67,7 @@ describe('shell islands render', () => {
 
   it('Norma 3.3: the person\'s choice of the atrium-nav cookie is rendered at once (always expanded: no rail)', async () => {
     const nav = await getShellNav('pm');
-    const sidebar = h(Sidebar, { role: 'pm', personas: PERSONAS, navOpen: {}, zoneLabel: '', projects: nav.projects, globalBadges: nav.globalBadges, projectBadges: nav.projectBadges });
+    const sidebar = h(Sidebar, { role: 'pm', personas: PERSONAS, globalBadges: nav.globalBadges, projectBadges: nav.projectBadges });
     const app = h(AppShell, { sidebar, topbar: null, nav: navPrefOf('open.450'), children: h('p', null, 'page') });
     const shell = h(ShellProvider, { initialProject: 'HLT-026', projectCodes: nav.projects.map((p) => p.code), children: app });
     const html = renderToStaticMarkup(h(I18nProvider, { lang: 'fr', children: shell }));

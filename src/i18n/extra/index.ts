@@ -108,6 +108,8 @@ import d9TroncCommun from './d9-tronc-commun.json';
 // Norma 3.3: the French of the shell (norma/charte/ds/coque-fr.ts, COQUE_FR), reported as is (dictionaries.test.ts checks it).
 import d9NormaCoque from './d9-norma-coque.json';
 import d9CeConformity from './d9-ce-conformity.json';
+// Norma 3.4 (R-N08): the one-level bar — merged section, renamed entry, project tabs.
+import d9BarreUnNiveau from './d9-barre-un-niveau.json';
 
 export const EXTRA_FR: Record<string, string> = {
   ...common,
@@ -207,6 +209,7 @@ export const EXTRA_FR: Record<string, string> = {
   ...d9SAlerts,
   ...d9RdRecurring,
   ...d9CeConformity,
+  ...d9BarreUnNiveau,
   ...d9Dashboards,
   ...d9Multilevel,
   ...d9VigieViews,
