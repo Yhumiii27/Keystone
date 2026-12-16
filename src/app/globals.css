@@ -61,11 +61,11 @@ main[tabindex='-1']:focus {
 }
 
 /*
- * R-183 (WCAG 1.4.3): the accent text of primary and ghost buttons is one ramp step lighter (accent-500 #968ae0, the same hue):
+ * R-183 (WCAG 1.4.3): the accent text of ghost buttons is one ramp step lighter (accent-500 #968ae0, the same hue):
  * ≥ 4.5:1 on the inset grounds too (neutral-900, accent-900), where the accent #9184d9 measured 4.4:1. The DS copy
- * (norma/charte/nocturne.css) is left untouched.
+ * (norma/charte/nocturne.css) is left untouched. The primary button is filled since Norma 3.5 (rule 60/30/10, R-N09): its
+ * text is the charte's --color-on-accent, never overridden here.
  */
-.btn-primary,
 .btn-ghost {
   color: var(--color-accent-500);
 }

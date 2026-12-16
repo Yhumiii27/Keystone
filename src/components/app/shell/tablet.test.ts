@@ -35,6 +35,12 @@ function rule(block: string, selector: string): string {
   const re = new RegExp(`(?:^|[},\\s])${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?:,[^{]*)?\\{([^}]*)\\}`, 'm');
   return re.exec(block)?.[1] ?? '';
 }
+/** Every `selector { … }` rule of the CSS text, joined (Norma 3.5 lists a selector in a grouped rule — the neutral
+ * remap of the secondary zones — before its own rule). */
+function rules(block: string, selector: string): string {
+  const re = new RegExp(`(?:^|[},\\s])${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*(?:,[^{]*)?\\{([^}]*)\\}`, 'gm');
+  return [...block.matchAll(re)].map((m) => m[1]).join(' ');
+}
 const inMedia = (file: string, query: string, selector: string) => mediaBlocks(css(file), query).map((b) => rule(b, selector)).join(' ');
 
 describe('tablet layout constants', () => {
@@ -52,7 +58,7 @@ describe('shell CSS (tablet, Norma 2.0 coque.css)', () => {
 
   it('one column, the top bar shown, the sidebar a hidden drawer until opened', () => {
     expect(inMedia(COQUE, TABLET_MEDIA, '.coque')).toContain('grid-template-columns: minmax(0, 1fr)');
-    expect(rule(css(COQUE), '.coque-topbar')).toContain('display: none');
+    expect(rules(css(COQUE), '.coque-topbar')).toContain('display: none');
     expect(inMedia(COQUE, TABLET_MEDIA, '.coque-topbar')).toMatch(/display: flex;[\s\S]*position: sticky/);
     const aside = inMedia(COQUE, TABLET_MEDIA, '.coque-side');
     expect(aside).toMatch(/position: fixed/);

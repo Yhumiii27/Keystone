@@ -36,17 +36,19 @@ export interface KpiTileProps {
    * always carries a warning icon, so the alert is never shown by its colour alone.
    */
   alertLabel?: string;
+  /** Norma 3.5 (rule 60/30/10): the page's main tile, filled with the accent — one per page at most. */
+  lead?: boolean;
   className?: string;
 }
 
 /** `.card.elev-sm` gap 3px · padding 12px 14px: label / value / sub. */
-export function KpiTile({ label, value, sub, tone = 'default', color, icon: I, size = 'md', alertLabel, className }: KpiTileProps) {
+export function KpiTile({ label, value, sub, tone = 'default', color, icon: I, size = 'md', alertLabel, lead, className }: KpiTileProps) {
   const c = color ?? (tone === 'alert' ? LO : undefined);
   // No data-driven colour: the charte's tile (Norma 2.0, same measures). A coloured value (LO / OK) stays Keystone's.
-  if (!c && !className) return <CoqueKpiTile label={label} value={value} sub={sub} icon={I} size={size} />;
+  if (!c && !className) return <CoqueKpiTile label={label} value={value} sub={sub} icon={I} size={size} lead={lead} />;
   const alert = c === LO;
   return (
-    <div className={cx('card', 'elev-sm', s.tile, size === 'lg' && s.lg, className)} style={c ? ({ '--kpi-color': c } as CSSProperties) : undefined}>
+    <div className={cx('card', 'elev-sm', s.tile, size === 'lg' && s.lg, lead && s.lead, className)} style={c ? ({ '--kpi-color': c } as CSSProperties) : undefined}>
       <div className={s.label}>{label}</div>
       <div className={s.value}>
         {value}

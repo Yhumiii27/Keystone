@@ -35,7 +35,7 @@
 :global(.btn).compact { font-size: 12px; padding: 3px 8px; white-space: nowrap; }
 a:global(.btn).link { text-decoration: none; }
 a:global(.btn-secondary).link:hover { color: var(--color-text); }
-a:global(.btn-primary).link:hover,
+a:global(.btn-primary).link:hover { color: var(--color-on-accent); }
 a:global(.btn-ghost).link:hover { color: var(--color-accent); }
 
 /* ── Drawer ── */
